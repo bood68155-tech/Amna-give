@@ -167,6 +167,7 @@ function heartShape() {
 }
 function butterflyShape() {
   const sh = shape(), S = 1.25, cy = 0.4;
+  ORD = (y, x) => Math.min(1, Math.max(0, x / 2.6 + 0.5));
   const ML = [120 / 255, 222 / 255, 1], MB = [26 / 255, 120 / 255, 246 / 255], ME = [22 / 255, 34 / 255, 84 / 255];
   const lobe = (cx, cyl, rx, ry, n) => {
     for (let k = 0; k < n; k++) {
@@ -179,6 +180,7 @@ function butterflyShape() {
   };
   lobe(0.55, 0.18, 0.5, 0.38, 520); lobe(0.42, -0.3, 0.34, 0.28, 300);
   for (let k = 0; k < 90; k++) put(sh, (rand() - 0.5) * 0.06, cy + (rand() - 0.55) * 1.1, 0, [0.36, 0.27, 0.24], 0.8, 0.045);
+  ORD = null;
   return sh;
 }
 function ringShape(colA, colB) {
@@ -264,10 +266,10 @@ geo.setAttribute("position", pB); geo.setAttribute("pA", pA); geo.setAttribute("
 geo.setAttribute("cA", cA); geo.setAttribute("cB", cB); geo.setAttribute("sA", sA); geo.setAttribute("sB", sB); geo.setAttribute("rnd", rn); geo.setAttribute("oB", oB); geo.setAttribute("oA", oA);
 geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50);
 
-const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 }, uBeat: { value: 0 }, uSway: { value: 0 } };
+const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 }, uBeat: { value: 0 }, uSway: { value: 0 }, uGather: { value: 0 } };
 const VS = `
 attribute vec3 pA; attribute vec3 pB; attribute vec4 cA; attribute vec4 cB; attribute float sA; attribute float sB; attribute float rnd; attribute float oB; attribute float oA;
-uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble, uFlap, uBeat, uSway;
+uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble, uFlap, uBeat, uSway, uGather;
 varying vec4 vC;
 vec3 swirl(vec3 p, float s) {
   if (s <= 0.001) return p;
@@ -282,8 +284,8 @@ vec3 swirl(vec3 p, float s) {
 // Letters hop one after another in whole font pixels, like an old game's title screen.
 float hop(float o) {
   if (o < 1.5 || o > 15.0) return 0.0;
-  float s = sin(uTime * 4.2 - (o - 2.0) * 0.62);
-  return floor(max(s, 0.0) * 2.6) * 0.0765;
+  float s = sin(uTime * 3.4 - (o - 2.0) * 0.55);
+  return floor(max(s, 0.0) * 1.7) * 0.0765;
 }
 // The heart on the envelope beats: two quick pulses, then a rest.
 vec3 pulse(vec3 p, float o) {
@@ -307,8 +309,11 @@ void main() {
   vec3 straight = mix(a, b, k) + d * fly * uFly * (0.5 + rnd);
   vec3 m = a + vec3(d.x * 1.3, -1.1 - 1.7 * rnd, d.z * 0.9);
   vec3 arc = (1.0 - k) * (1.0 - k) * a + 2.0 * k * (1.0 - k) * m + k * k * b;
-  vec3 p = mix(straight, arc, uCrumble);
-  p.y += uSway * 0.07 * sin(uTime * 2.2 - p.x * 0.9);
+  float ga = rnd * 43.0;
+  vec3 gm = b + vec3(cos(ga) * (1.4 + 1.6 * rnd), 0.6 + sin(ga) * (1.0 + 1.2 * rnd), 0.0);
+  vec3 gather = (1.0 - k) * (1.0 - k) * a + 2.0 * k * (1.0 - k) * gm + k * k * b;
+  vec3 p = mix(mix(straight, arc, uCrumble), gather, uGather);
+  p.y += uSway * 0.05 * sin(uTime * 2.2 - p.x * 0.9);
   p.xy = vec2(0.0, 0.55) + (p.xy - vec2(0.0, 0.55)) * (1.0 + uBeat);
   p.x *= mix(1.0, 0.22 + 0.78 * abs(sin(uTime * 9.0)), uFlap);
   vec4 c = mix(cA, cB, k);
@@ -353,9 +358,9 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   setB(shapes[name]);
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
-  U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "name" ? 1 : 0;
+  U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "name" || name === "butterfly" ? 1 : 0; U.uGather.value = name === "butterfly" ? 1 : 0;
   U.uBloom.value = 0; U.uDust.value = name === "butterfly" ? 0.45 : name === "name" ? 0.35 : name === "heart" ? 0.4 : 0; U.uCrumble.value = 0; U.uFlap.value = 0;
-  glowMat.uniforms.uTwinkle.value = name === "envelope" || name === "ring2" ? 1 : 0;
+  glowMat.uniforms.uTwinkle.value = name === "envelope" ? 1 : 0;
   stage = name;
 }
 let stage = "intro", playT0 = -1, timers = [];
@@ -467,14 +472,14 @@ function play() {
   shapes.bouquet = bouquetShape();
   handedOff = false; loop.pause(); loop.currentTime = 0;
   // 1. the letter flows, left to right, into the name Amna, which sways gently
-  // 2. Amna scatters into a soft swirl  3. the swirl gathers into a blue butterfly
-  // 4. the butterfly flies to the bouquet video, whose butterfly builds the flowers
+  // 2. letter by letter, Amna drifts off as sparkling dust that curls in and settles
+  //    into a blue butterfly  3. the butterfly flaps, then flies to the bouquet video,
+  //    whose butterfly builds the flowers
   go("name", 3.0, 0, 0, 1.3);
-  later(5600, () => go("ring2", 2.4, 1, 0, 1.2));
-  later(8700, () => go("butterfly", 2.2, 0, 0, 0.9));
-  later(11400, flyAway);
-  later(11400 + 1800, playBouquet);
-  later(18800, () => again.classList.add("show"));
+  later(5600, () => go("butterfly", 3.0, 0, 0, 0));
+  later(9600, flyAway);
+  later(9600 + 1800, playBouquet);
+  later(17000, () => again.classList.add("show"));
 }
 // The particle butterfly flies to where the bouquet's own butterfly begins, at its size.
 function flyAway() {
@@ -612,12 +617,13 @@ function frameLoop() {
     group.position.y = 0.3 + (bfly.y - 0.3) * u + Math.sin(Math.PI * u) * 0.9;
     group.scale.setScalar(1 + (bfly.s - 1) * u);
   } else if (!idle) {
-    // The envelope floats gently, rocking a little, like a letter held up in the air.
-    group.position.x = 0; group.position.y = 0.3 + 0.09 * Math.sin(now * 1.4) * floatAmt; group.scale.setScalar(1);
-    group.rotation.z = 0.025 * Math.sin(now * 0.9) * floatAmt; group.rotation.y = 0.07 * Math.sin(now * 0.7) * floatAmt;
+    // The envelope floats gently up and down, like a letter held up in the air.
+    group.position.x = 0; group.position.y = 0.3 + 0.07 * Math.sin(now * 1.3) * floatAmt; group.scale.setScalar(1);
+    group.rotation.set(0, 0, 0);
   }
   if (stage === "envelope" || stage === "intro") {
-    const v = new THREE.Vector3(0, -1.95, 0).applyMatrix4(group.matrixWorld).project(camera);
+    // Held still (the envelope floats, the button doesn't), so it is easy to tap.
+    const v = new THREE.Vector3(0, 0.3 - 1.95, 0).project(camera);
     openBtn.style.top = ((1 - v.y) / 2 * innerHeight + 46) + "px";
   }
   if (idle) { requestAnimationFrame(frameLoop); return; }
@@ -634,7 +640,6 @@ const fontsReady = Promise.race([
 function buildLetter() {
   placeView();
   shapes.envelope = pack(envelopeShape(), true);
-  shapes.ring2 = pack(ringShape(MAG, hex("#fa62a8")));
   shapes.butterfly = pack(butterflyShape(), true);
   shapes.name = pack(nameShape(), true);
 }
