@@ -14,7 +14,7 @@ A small animated greeting page.
 - `media/bouquet-tall-intro.mp4`, `media/bouquet-tall-loop.mp4`, `media/bouquet-tall-first.png`: the bouquet for phones (720 x 1280) and its first frame.
 - `og.jpg`: the link preview (the envelope).
 
-The page picks the wide or tall cut by the screen's shape. Each loop is 11 s and repeats without a seam.
+The page picks the wide or tall cut by the screen's shape. The tall (phone) videos have the page's background baked in, so they fill the screen with no blending, which keeps phones smooth; both videos are downloaded whole while the letter is showing, so the bouquet never waits to buffer. Each loop is 11 s and repeats without a seam.
 
 ## Credit
 

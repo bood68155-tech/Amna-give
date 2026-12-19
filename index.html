@@ -33,6 +33,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;ima
 <style>
 #bouquet{position:fixed;left:0;right:0;top:0;height:100vh;display:flex;justify-content:center;opacity:0;transition:opacity 1.2s ease;pointer-events:none;mix-blend-mode:lighten}
 #bouquet.on{opacity:1}
+/* Phones: the page's own background is baked into the video, so no blending is needed
+   (blending a playing video is slow on phones) and the video can fill the screen. */
+#bouquet.baked{mix-blend-mode:normal}
+#bouquet.baked video{object-fit:cover}
 #bouquet video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
 #bouquet video.on{opacity:1}
 .btn{z-index:3;position:relative;font:9px/1 "Press Start 2P",monospace;color:#2a0a1c;background:#ff9fd2;border:0;border-radius:0;padding:10px 14px 9px;min-height:32px;cursor:pointer;box-shadow:-3px 0 0 0 #ffe1f3,3px 0 0 0 #ffe1f3,0 -3px 0 0 #ffe1f3,0 3px 0 0 #ffe1f3,inset 0 -3px 0 0 #e0559c,inset 0 3px 0 0 #ffd0ea;image-rendering:pixelated}
@@ -423,20 +427,30 @@ const CUTS = {
   wide: { w: 1920, h: 1080 },
   tall: { w: 720, h: 1280 }
 };
-const BFLY = { wide: [637, 787, 183], tall: [92, 862, 151] };
+const BFLY = { wide: [637, 787, 183], tall: [135, 824, 131] };
 const cutFor = () => innerWidth > innerHeight ? "wide" : "tall";
 let cut = null;
 function loadCut() {
   const c = cutFor();
   if (c === cut) return;
   cut = c;
-  loop.src = "media/bouquet-" + c + "-loop.mp4"; loop.load();
-  intro.src = "media/bouquet-" + c + "-intro.mp4"; intro.load();
+  stageEl.classList.toggle("baked", c === "tall");
+  // Download both videos whole while the letter is on screen, so nothing has to buffer
+  // (and stall) when the bouquet starts; fall back to streaming if that isn't possible.
+  for (const [v, name] of [[intro, "intro"], [loop, "loop"]]) {
+    const url = "media/bouquet-" + c + "-" + name + ".mp4";
+    v.src = url; v.load();
+    fetch(url).then(r => r.ok ? r.blob() : null).then(b => {
+      if (!b || cut !== c || !v.paused || handedOff) return;
+      v.src = URL.createObjectURL(b); v.load();
+    }).catch(() => {});
+  }
   if (!firstImg[c]) { firstImg[c] = new Image(); firstImg[c].src = "media/bouquet-" + c + "-first.png"; }
   if (!introImg[c]) { introImg[c] = new Image(); introImg[c].src = "media/bouquet-" + c + "-intro-first.png"; }
 }
 function videoBox() {
-  const C = CUTS[cut], r = stageEl.getBoundingClientRect(), s = Math.min(r.width / C.w, r.height / C.h);
+  const C = CUTS[cut], r = stageEl.getBoundingClientRect();
+  const s = (cut === "tall" ? Math.max : Math.min)(r.width / C.w, r.height / C.h);
   return { s, x: r.left + (r.width - C.w * s) / 2, y: r.top + (r.height - C.h * s) / 2, C };
 }
 // A point on the screen, carried back onto the plane the particles live in.
@@ -515,6 +529,9 @@ function whenFirstFrame(fn) {
 }
 function playBouquet() {
   if (handedOff || (stage !== "butterfly" && stage !== "landing")) return;
+  // If the video's first frame isn't decoded yet, hold the landed butterfly until it is,
+  // rather than fading into an empty screen.
+  if (intro.readyState < 2) { if (!intro._waiting) { intro._waiting = true; intro.addEventListener("loadeddata", () => { intro._waiting = false; playBouquet(); }, { once: true }); } return; }
   handedOff = true;
   // The video's first frame is the picture the particles now make: show it under them,
   // melt the particles away, and let the video's butterfly fly on.
@@ -544,8 +561,8 @@ function play() {
   if (playT0 >= 0) return;
   playT0 = now;
   openBtn.classList.add("gone");
-  shapes.bouquet = bouquetShape();
   handedOff = false; loop.pause(); loop.currentTime = 0; intro.pause(); intro.currentTime = 0;
+  for (const v of [intro, loop]) { const p = v.play(); if (p) p.then(() => { if (!handedOff) { v.pause(); v.currentTime = 0; } }).catch(() => {}); }
   // 1. the letter flows, left to right, into the name Amna, which sways gently
   // 2. letter by letter, Amna drifts off as sparkling dust that curls in and settles
   //    into a blue butterfly  3. the butterfly flaps, then flies to the bouquet video,
@@ -572,14 +589,14 @@ function flyAway() {
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
-  const v = loop.classList.contains("on") ? loop : intro;
+  const v = loop.classList.contains("on") ? loop : intro, floor = cut === "tall" ? 46 : 24;
   if (!cut || v.readyState < 2) return null;
   const G = gridOver(v), cw = G.cols, ch = G.rows, d = G.d;
   if (!d) return null;
   const sh = shape(), cell = G.cell;
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
     const i = (y * cw + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2];
-    if (r * 0.3 + gg * 0.59 + b * 0.11 < 24) continue;
+    if (r * 0.3 + gg * 0.59 + b * 0.11 < floor) continue;
     const w = toWorld((G.i0 + x + 0.5) * cellX, (G.j0 + y + 0.5) * cellY);
     put(sh, w.x, w.y, 0, [r / 255, gg / 255, b / 255], 0.9, cell / 1.25);
   }
