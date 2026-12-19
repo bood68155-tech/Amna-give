@@ -146,30 +146,31 @@ function nameShape() {
 }
 function envelopeShape() {
   const sh = shape();
-  fromGrid(sh, 900, 640, g => {
-    g.strokeStyle = "#fff"; g.lineWidth = 8; g.lineJoin = "round"; g.lineCap = "round";
+  fromCanvas(sh, 900, 640, g => {
+    g.strokeStyle = "#fff"; g.lineWidth = 7; g.lineJoin = "round"; g.lineCap = "round";
     const r = 18;
     g.beginPath(); g.moveTo(150 + r, 150); g.arcTo(750, 150, 750, 550, r); g.arcTo(750, 550, 150, 550, r); g.arcTo(150, 550, 150, 150, r); g.arcTo(150, 150, 750, 150, r); g.closePath(); g.stroke();
     g.beginPath(); g.moveTo(158, 158); g.lineTo(450, 322); g.lineTo(742, 158); g.stroke();
     g.beginPath(); g.moveTo(158, 542); g.lineTo(214, 512); g.moveTo(742, 542); g.lineTo(686, 512); g.stroke();
-    g.fillStyle = "#fff"; g.save(); g.translate(450, 312); g.scale(1.7, 1.7);
+    g.fillStyle = "#fff"; g.save(); g.translate(450, 300); g.scale(2.4, 2.4);
     g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -24, 0, -10); g.bezierCurveTo(12, -24, 26, -6, 0, 12); g.fill(); g.restore();
-  }, 8.6, 0, 0, MAG, PINK, 0.85);
-  fromGrid(sh, 900, 640, g => {
-    g.fillStyle = "#fff"; g.font = "60px 'Press Start 2P', monospace"; g.textBaseline = "middle";
+  }, 8.6, 0, 0, 2, [MAG, PINK], 0.05, true);
+  fromCanvas(sh, 900, 640, g => {
+    g.fillStyle = "#fff"; g.font = "62px 'Press Start 2P', monospace"; g.textBaseline = "middle";
     // Letter by letter, with clear space between them.
     const spaced = (text, y, gap) => {
       const ws = [...text].map(ch => g.measureText(ch).width), total = ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1);
       let x = 450 - total / 2;
       [...text].forEach((ch, i) => { g.fillText(ch, x, y); x += ws[i] + gap; });
     };
-    spaced("FOR YOU", 410, 10); spaced("AMNA", 492, 16);
-  }, 8.6, 0, 0, PINK, HOT, 0.95);
+    spaced("FOR YOU", 414, 12); spaced("AMNA", 498, 22);
+  }, 8.6, 0, 0, 2, [PINK, HOT], 0.045, 0.5);
   // Faint paper inside the outline.
   for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
   sparkles(sh, 700, 11, PINK);
   return sh;
 }
+
 
 /* A basis for a flower that faces along n. */
 function frame(c, n) {
@@ -198,10 +199,10 @@ geo.setAttribute("position", pB); geo.setAttribute("pA", pA); geo.setAttribute("
 geo.setAttribute("cA", cA); geo.setAttribute("cB", cB); geo.setAttribute("sA", sA); geo.setAttribute("sB", sB); geo.setAttribute("rnd", rn); geo.setAttribute("oB", oB);
 geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50);
 
-const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 } };
+const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 } };
 const VS = `
 attribute vec3 pA; attribute vec3 pB; attribute vec4 cA; attribute vec4 cB; attribute float sA; attribute float sB; attribute float rnd; attribute float oB;
-uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust;
+uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble;
 varying vec4 vC;
 vec3 swirl(vec3 p, float s) {
   if (s <= 0.001) return p;
@@ -217,11 +218,14 @@ void main() {
   float delay = mix(rnd, clamp(oB + (rnd - 0.5) * 0.05, 0.0, 1.0), uOrd);
   float k = clamp(uT * (1.0 + 0.8 * uOrd) * 1.55 - delay * (0.55 + 0.9 * uOrd), 0.0, 1.0);
   k = k * k * (3.0 - 2.0 * k);
-  vec3 p = mix(swirl(pA, uSwA), swirl(pB, uSwB), k);
-  float fly = sin(3.14159 * k);
+  vec3 a = swirl(pA, uSwA), b = swirl(pB, uSwB);
   vec3 d = normalize(vec3(sin(rnd * 91.7), cos(rnd * 57.3), sin(rnd * 23.9)) + 1e-4);
   d = normalize(mix(d, vec3(pB.x * 0.35, 0.25 + 0.5 * rnd, 0.8), uBloom));
-  p += d * fly * uFly * (0.5 + rnd);
+  float fly = sin(3.14159 * k);
+  vec3 straight = mix(a, b, k) + d * fly * uFly * (0.5 + rnd);
+  vec3 m = a + vec3(d.x * 1.3, -1.1 - 1.7 * rnd, d.z * 0.9);
+  vec3 arc = (1.0 - k) * (1.0 - k) * a + 2.0 * k * (1.0 - k) * m + k * k * b;
+  vec3 p = mix(straight, arc, uCrumble);
   vec4 c = mix(cA, cB, k);
   float dust = uDust * sin(3.14159 * k);
   c = vec4(mix(c.rgb, vec3(1.0, 0.94, 0.97), 0.55 * dust), max(c.a, 0.6 * dust * step(0.01, cB.a)));
@@ -263,7 +267,7 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
   U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "bouquet" || name === "name" || name === "nameOut" ? 1 : 0;
-  U.uBloom.value = 0; U.uDust.value = name === "bouquet" ? 1 : name === "nameOut" ? 0.6 : 0;
+  U.uBloom.value = 0; U.uDust.value = name === "bouquet" ? 1 : name === "name" ? 0.5 : 0; U.uCrumble.value = name === "bouquet" ? 1 : 0;
   glowMat.uniforms.uTwinkle.value = name === "nameOut" ? 1 : 0;
   stage = name;
 }
@@ -367,11 +371,10 @@ function play() {
   openBtn.classList.add("gone");
   shapes.bouquet = bouquetShape();
   handedOff = false; loop.pause(); loop.currentTime = 0;
-  go("name", 3.4, 0, 0, 0.5);
-  later(5400, () => go("nameOut", 1.9, 0, 0, 0.3));
-  later(7350, () => { if (shapes.bouquet) go("bouquet", 6.0, 0, 0, 0.45); });
-  later(7350 + 6000, playBouquet);
-  later(19000, () => again.classList.add("show"));
+  go("name", 4.0, 0, 0, 0.5);
+  later(6200, () => { if (shapes.bouquet) go("bouquet", 6.5, 0, 0, 0.3); });
+  later(6200 + 6500, playBouquet);
+  later(18500, () => again.classList.add("show"));
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
@@ -509,7 +512,6 @@ function buildLetter() {
   placeView();
   shapes.envelope = pack(envelopeShape(), true);
   shapes.name = pack(nameShape(), true);
-  shapes.nameOut = fadeAway(shapes.name);
 }
 // The name leaves: each particle drifts up and out as faint dust, left letters first.
 function fadeAway(s) {
