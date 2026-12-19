@@ -17,7 +17,7 @@ The page picks the wide or tall cut by the screen's shape. Each cut is an openin
 
 ## Credit
 
-The bouquet videos are rendered from `lily_bouquet.py` by Halil Çolak ([halilcolak.dev](https://halilcolak.vercel.app)), whose site states "All rights reserved". His name stays in the corner of the videos. This page is a personal gift; ask him before using the bouquet anywhere public.
+The bouquet videos are rendered from `lily_bouquet.py` by Halil Çolak ([halilcolak.dev](https://halilcolak.vercel.app)), whose site states "All rights reserved". The videos are framed closer and carry no on-screen text. This page is a personal gift; ask him before using the bouquet anywhere public.
 
 ## Run it
 
