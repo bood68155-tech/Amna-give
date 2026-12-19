@@ -3,17 +3,18 @@
 A small animated greeting page.
 
 1. A pink pixel envelope marked **FOR YOU / AMNA** waits with an **OPEN** button.
-2. The envelope breaks into a swirl of particles that spell **Amna**.
-3. The name turns into dust that follows a blue butterfly's trail and builds a bouquet of pink lilies and roses, drawn in tiny code characters, on the same plum background. The bouquet keeps turning.
+2. The envelope's particles write **Amna**, left to right.
+3. The name's particles fly into the bouquet's first frame, building it from the bottom up, and the bouquet video carries on from that frame: pink lilies and roses drawn in tiny code characters, on the same plum background, turning with a blue butterfly.
 4. **PLAY AGAIN** crumbles the bouquet, as it looks at that moment, into particles that rebuild the envelope.
 
 ## Files
 
 - `index.html`: the whole page (three.js from cdnjs, fonts from Google Fonts).
-- `media/bouquet-wide-*.mp4`: the bouquet for wide screens (1920 x 1080).
-- `media/bouquet-tall-*.mp4`: the bouquet for phones (720 x 1280).
+- `media/bouquet-wide-loop.mp4`, `media/bouquet-wide-first.png`: the bouquet for wide screens (1920 x 1080) and its first frame.
+- `media/bouquet-tall-loop.mp4`, `media/bouquet-tall-first.png`: the bouquet for phones (720 x 1280) and its first frame.
+- `og.jpg`: the link preview (the envelope).
 
-The page picks the wide or tall cut by the screen's shape. Each cut is an opening (4 s) followed by a loop (11 s) that repeats without a seam.
+The page picks the wide or tall cut by the screen's shape. Each loop is 11 s and repeats without a seam.
 
 ## Credit
 

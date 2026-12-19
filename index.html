@@ -4,7 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>For Amna</title>
-<meta name="claude:search" content="A pixel-art animated greeting card: a pink envelope marked For you, Amna opens into a swirl of particles that spell Amna, then turn to dust as a bouquet of pink lilies and roses in pink paper, drawn in tiny code characters, builds on the same dark plum background with a blue morpho butterfly. Play again crumbles the bouquet back into the letter. Also called a particle love letter, a digital flower bouquet or an animated e-card.">
+<meta name="claude:search" content="A pixel-art animated greeting card: a pink envelope marked For you, Amna opens into the name Amna, written in particles, which then fly together into a bouquet of pink lilies and roses in pink paper, drawn in tiny code characters, builds on the same dark plum background with a blue morpho butterfly. Play again crumbles the bouquet back into the letter. Also called a particle love letter, a digital flower bouquet or an animated e-card.">
+<meta name="description" content="A little letter for Amna. Open it.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://amna-give.vercel.app/">
+<meta property="og:title" content="For you, Amna">
+<meta property="og:description" content="A little letter for you. Open it.">
+<meta property="og:image" content="https://amna-give.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A glowing pink pixel envelope marked FOR YOU, AMNA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="For you, Amna">
+<meta name="twitter:image" content="https://amna-give.vercel.app/og.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -35,7 +47,6 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;ima
 .again.show{opacity:1;pointer-events:auto}
 </style>
 <div id="bouquet" aria-label="A bouquet of pink lilies and roses with a blue butterfly">
-  <video id="bqIntro" muted playsinline preload="auto"></video>
   <video id="bqLoop" muted playsinline loop preload="auto"></video>
 </div>
 <canvas id="c" aria-label="Animated greeting for Amna"></canvas>
@@ -60,7 +71,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rand() 
 // ORD, when set, gives each point its place in a build-up (0 first, 1 last).
 let ORD = null;
 function shape() { return { p: [], c: [], s: [], o: [] }; }
-function put(sh, x, y, z, col, a, s) { sh.p.push(x, y, z); sh.c.push(col[0], col[1], col[2], a); sh.s.push(s); sh.o.push(ORD ? ORD(y) : -1); }
+function put(sh, x, y, z, col, a, s) { sh.p.push(x, y, z); sh.c.push(col[0], col[1], col[2], a); sh.s.push(s); sh.o.push(ORD ? ORD(y, x) : -1); }
 function pack(sh) {
   const L = sh.s.length, idx = shuffle([...Array(L).keys()]);
   const P = new Float32Array(N * 3), C = new Float32Array(N * 4), S = new Float32Array(N), O = new Float32Array(N);
@@ -95,12 +106,14 @@ function sparkles(sh, n, spread, col) {
 const PINK = hex("#ff8fd0"), HOT = hex("#ffe1f3"), MAG = hex("#ff2d95"), TEAL = hex("#3fe0c5");
 
 function nameShape() {
-  const sh = shape();
+  const sh = shape(), W = Math.min(10, 0.8 * zFit * 0.728 * camera.aspect);
+  ORD = (y, x) => Math.min(1, Math.max(0, x / W + 0.5));
   fromCanvas(sh, 1200, 460, g => {
     g.fillStyle = "#fff"; g.strokeStyle = "#fff"; g.lineWidth = 9; g.lineJoin = "round";
     g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "320px 'Great Vibes', cursive"; g.strokeText("Amna", 600, 225); g.fillText("Amna", 600, 225);
-  }, Math.min(10, 0.8 * zFit * 0.728 * camera.aspect), 0, 0.5, 3, [MAG, PINK], 0.055, true);
+  }, W, 0, 0.5, 3, [MAG, PINK], 0.055, true);
+  ORD = null;
   sparkles(sh, 500, 11, PINK);
   return sh;
 }
@@ -111,7 +124,7 @@ function envelopeShape() {
     const r = 18;
     g.beginPath(); g.moveTo(150 + r, 150); g.arcTo(750, 150, 750, 550, r); g.arcTo(750, 550, 150, 550, r); g.arcTo(150, 550, 150, 150, r); g.arcTo(150, 150, 750, 150, r); g.closePath(); g.stroke();
     g.beginPath(); g.moveTo(158, 158); g.lineTo(450, 362); g.lineTo(742, 158); g.stroke();
-    g.beginPath(); g.moveTo(158, 542); g.lineTo(380, 392); g.moveTo(742, 542); g.lineTo(520, 392); g.stroke();
+    g.beginPath(); g.moveTo(158, 542); g.lineTo(262, 472); g.moveTo(742, 542); g.lineTo(638, 472); g.stroke();
     g.fillStyle = "#fff"; g.save(); g.translate(450, 350); g.scale(1.9, 1.9);
     g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -24, 0, -10); g.bezierCurveTo(12, -24, 26, -6, 0, 12); g.fill(); g.restore();
     g.font = "40px 'Press Start 2P', monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("FOR YOU", 450, 446); g.fillText("AMNA", 450, 506);
@@ -119,19 +132,6 @@ function envelopeShape() {
   // Faint paper inside the outline.
   for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
   sparkles(sh, 700, 11, PINK);
-  return sh;
-}
-
-function ringShape() {
-  const sh = shape();
-  for (let i = 0; i < 16000; i++) {
-    const band = rand() < 0.7;
-    const r = band ? 2.2 + (rand() + rand() - 1) * 0.75 : 0.5 + rand() * 3.3;
-    const a = rand() * TAU;
-    const col = mix(MAG, HOT, Math.max(0, 1 - Math.abs(r - 2.2) / 1.2) * 0.8 * rand());
-    put(sh, Math.cos(a) * r, (rand() - 0.5) * 0.18, Math.sin(a) * r, col, 0.4 + rand() * 0.6, 0.05 + rand() * 0.03);
-  }
-  sparkles(sh, 600, 11, PINK);
   return sh;
 }
 
@@ -224,17 +224,16 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   setB(shapes[name]);
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
-  U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "bouquet" ? 1 : 0;
+  U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "bouquet" || name === "name" ? 1 : 0;
   stage = name;
 }
 let stage = "intro", playT0 = -1, timers = [];
-const intro = document.getElementById("bqIntro"), loop = document.getElementById("bqLoop"), stageEl = document.getElementById("bouquet");
+const loop = document.getElementById("bqLoop"), stageEl = document.getElementById("bouquet");
 // The bouquet: its opening plays once, then the 11 s turn loops without a seam.
-// The butterfly's dust trail from the bouquet's own code, in video pixels (720 x 1280).
-// The butterfly's dust trail from the bouquet's own code, in video pixels, for each cut.
+// The two cuts of the bouquet video: wide for computers, tall for phones.
 const CUTS = {
-  wide: { w: 1920, h: 1080, trail: [[600.7,721.0],[629.0,675.7],[637.3,639.7],[630.1,613.2],[612.0,596.1],[587.3,588.2],[559.8,588.8],[533.3,597.2],[511.3,612.4],[496.9,633.1],[493.1,657.8],[502.1,684.7],[525.8,711.8],[564.7,736.6],[618.4,757.1],[685.0,771.0],[761.7,776.7],[844.3,773.0],[928.2,759.8],[1008.9,737.4],[1098.9,698.2],[1158.3,659.9],[1204.4,617.5],[1236.1,572.7],[1253.7,527.4],[1257.8,482.9],[1249.6,440.4],[1230.9,400.7],[1203.1,364.3],[1168.0,331.6],[1127.2,302.8],[1082.3,277.9],[1034.7,256.8],[985.7,239.4],[936.5,225.6],[888.2,215.0],[841.7,207.3],[798.0,202.3],[758.0,199.7],[722.3,199.0],[684.6,200.3],[660.7,202.6],[642.7,205.6],[630.9,208.9],[625.2,212.1],[625.7,214.8],[631.9,216.6],[643.7,217.3],[660.3,216.6],[681.3,214.3],[705.8,210.3],[733.1,204.7],[762.4,197.5],[792.8,188.7],[823.6,178.6],[854.0,167.5],[883.2,155.8],[910.5,143.8],[935.1,132.1],[960.0,119.6]] },
-  tall: { w: 720, h: 1280, trail: [[63.3,804.2],[86.7,766.5],[93.5,736.6],[87.6,714.6],[72.6,700.5],[52.2,694.1],[29.5,694.7],[7.6,701.9],[-10.6,714.8],[-22.4,732.2],[-25.6,753.1],[-18.1,775.8],[1.4,798.5],[33.6,819.5],[77.9,836.8],[132.9,848.6],[196.2,853.6],[264.4,850.8],[333.8,839.9],[400.4,821.3],[474.7,788.8],[523.8,757.0],[561.8,721.7],[588.0,684.4],[602.5,646.7],[605.9,609.7],[599.2,574.3],[583.7,541.2],[560.7,510.9],[531.8,483.8],[498.1,459.9],[461.0,439.2],[421.7,421.8],[381.2,407.5],[340.6,396.1],[300.7,387.4],[262.3,381.2],[226.3,377.3],[193.2,375.3],[163.7,374.9],[132.6,376.4],[112.9,378.6],[98.0,381.3],[88.2,384.4],[83.5,387.3],[83.9,389.8],[89.1,391.6],[98.8,392.4],[112.5,392.1],[129.9,390.5],[150.1,387.5],[172.7,383.1],[196.8,377.3],[222.0,370.2],[247.4,362.0],[272.4,353.0],[296.5,343.4],[319.1,333.5],[339.4,323.9],[360.0,313.6]] }
+  wide: { w: 1920, h: 1080 },
+  tall: { w: 720, h: 1280 }
 };
 const cutFor = () => innerWidth > innerHeight ? "wide" : "tall";
 let cut = null;
@@ -242,10 +241,9 @@ function loadCut() {
   const c = cutFor();
   if (c === cut) return;
   cut = c;
-  intro.src = "media/bouquet-" + c + "-intro.mp4"; loop.src = "media/bouquet-" + c + "-loop.mp4";
-  intro.load(); loop.load();
+  loop.src = "media/bouquet-" + c + "-loop.mp4"; loop.load();
+  if (!firstImg[c]) { firstImg[c] = new Image(); firstImg[c].src = "media/bouquet-" + c + "-first.png"; }
 }
-const DUST = hex("#96e2ff");
 function videoBox() {
   const C = CUTS[cut], r = stageEl.getBoundingClientRect(), s = Math.min(r.width / C.w, r.height / C.h);
   return { s, x: r.left + (r.width - C.w * s) / 2, y: r.top + (r.height - C.h * s) / 2, C };
@@ -256,30 +254,45 @@ function toWorld(px, py) {
   const d = v.sub(camera.position).normalize(), t = -camera.position.z / d.z;
   return camera.position.clone().addScaledVector(d, t).sub(group.position);
 }
-// The name's particles become the cyan dust that builds the bouquet in the video.
-function trailShapes() {
-  const box = videoBox(), TR = box.C.trail, on = shape(), off = shape(), last = TR.length - 1;
-  const at = u => { const f = u * last, i = Math.min(last - 1, Math.floor(f)), k = f - i;
-    return [TR[i][0] + (TR[i + 1][0] - TR[i][0]) * k, TR[i][1] + (TR[i + 1][1] - TR[i][1]) * k]; };
-  for (let i = 0; i < 6000; i++) {
-    const u = Math.pow(rand(), 0.8) * 0.76, [tx, ty] = at(u);
-    const g = () => (rand() + rand() + rand() - 1.5) * 0.022 * box.C.h * 0.68;
-    const sx = box.x + (tx + g()) * box.s, sy = box.y + (ty + g()) * box.s;
-    const w = toWorld(sx, sy), col = mix(DUST, PINK, rand() * 0.25);
-    put(on, w.x, w.y, (rand() - 0.5) * 0.2, col, 0.38, 0.05);
-    const hx = box.x + box.C.w / 2 * box.s, hy = box.y + box.C.h / 2 * box.s, h = toWorld(hx + (sx - hx) * 0.85, hy + (sy - hy) * 0.85);
-    put(off, h.x, h.y, 0, col, 0, 0.05);
+// The bouquet's first frame, read cell by cell, as particle targets: the name flies
+// into exactly what the video shows on its first frame, built from the bottom up.
+const firstImg = {};
+function bouquetShape() {
+  const img = firstImg[cut];
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  const box = videoBox(), cw = Math.round(box.C.w * box.s / PX), ch = Math.round(box.C.h * box.s / PX), step = box.C.w / cw;
+  const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+  const g = cv.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, cw, ch);
+  let d; try { d = g.getImageData(0, 0, cw, ch).data; } catch (e) { return null; }
+  const sh = shape(), o = toWorld(box.x, box.y), q = toWorld(box.x + step * box.s, box.y), cell = Math.abs(q.x - o.x);
+  let top = ch, bottom = 0;
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = (y * cw + x) * 4; if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 >= 24) { top = Math.min(top, y); bottom = Math.max(bottom, y); } }
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const i = (y * cw + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2];
+    if (r * 0.3 + gg * 0.59 + b * 0.11 < 24) continue;
+    const w = toWorld(box.x + (x + 0.5) * step * box.s, box.y + (y + 0.5) * step * box.s);
+    ORD = () => (bottom - y) / Math.max(1, bottom - top);
+    put(sh, w.x, w.y, 0, [r / 255, gg / 255, b / 255], 0.85, cell * 1.2 / 1.25);
   }
-  shapes.trail = pack(on); shapes.trailOff = pack(off);
+  ORD = null;
+  return sh.s.length ? pack(sh) : null;
 }
+// Once the particles have settled into the first frame, the video takes over from that
+// very frame and the particles fade into it.
+let handedOff = false;
 function playBouquet() {
-  stageEl.classList.add("on"); loop.classList.remove("on"); intro.classList.add("on");
-  intro.currentTime = 0; loop.pause(); loop.currentTime = 0;
-  intro.play().catch(() => { intro.classList.remove("on"); loop.classList.add("on"); loop.play().catch(() => {}); });
+  loop.classList.add("on"); loop.currentTime = 0;
+  loop.play().catch(() => { handOff(); });
 }
-intro.addEventListener("ended", () => { loop.play().catch(() => {}); });
-loop.addEventListener("playing", () => { loop.classList.add("on"); requestAnimationFrame(() => intro.classList.remove("on")); });
-function stopBouquet() { stageEl.style.transition = "none"; stageEl.classList.remove("on"); intro.pause(); loop.pause(); requestAnimationFrame(() => { stageEl.style.transition = ""; }); }
+function handOff() {
+  if (handedOff || stage !== "bouquet") return;
+  handedOff = true;
+  stageEl.classList.add("on");
+  canvas.style.transition = "opacity 1s ease"; canvas.style.opacity = "0";
+  later(1100, () => { idle = true; renderer.setRenderTarget(null); renderer.clear(); });
+}
+loop.addEventListener("playing", () => requestAnimationFrame(handOff));
+function stopBouquet() { stageEl.style.transition = "none"; stageEl.classList.remove("on"); loop.pause(); requestAnimationFrame(() => { stageEl.style.transition = ""; }); }
 const openBtn = document.getElementById("open"), again = document.getElementById("again");
 function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
 
@@ -287,19 +300,18 @@ function play() {
   if (playT0 >= 0) return;
   playT0 = now;
   openBtn.classList.add("gone");
-  trailShapes();
-  go("ring", 2.2, 1, 0, 2.2);
-  later(3400, () => go("name", 2.4, 0, 0, 1.3));
-  later(7400, () => go("trail", 1.8, 0, 0, 0.9));
-  later(8300, playBouquet);
-  later(9400, () => go("trailOff", 1.8, 0, 0, 0.4));
-  later(15000, () => again.classList.add("show"));
+  shapes.bouquet = bouquetShape();
+  handedOff = false; loop.pause(); loop.currentTime = 0;
+  go("name", 3.2, 0, 0, 1.0);
+  later(5600, () => { if (shapes.bouquet) go("bouquet", 4.6, 0, 0, 1.0); });
+  later(5600 + 4700, playBouquet);
+  later(15500, () => again.classList.add("show"));
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
-  const v = loop.classList.contains("on") ? loop : intro;
+  const v = loop;
   if (!cut || v.readyState < 2) return null;
-  const box = videoBox(), step = 6, cw = Math.floor(box.C.w / step), ch = Math.floor(box.C.h / step);
+  const box = videoBox(), cw = Math.round(box.C.w * box.s / PX), ch = Math.round(box.C.h * box.s / PX), step = box.C.w / cw;
   const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
   const g = cv.getContext("2d", { willReadFrequently: true });
   try { g.drawImage(v, 0, 0, cw, ch); } catch (e) { return null; }
@@ -310,7 +322,7 @@ function bouquetPixels() {
     const i = (y * cw + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2];
     if (r * 0.3 + gg * 0.59 + b * 0.11 < 24) continue;
     const w = toWorld(box.x + (x + 0.5) * step * box.s, box.y + (y + 0.5) * step * box.s);
-    put(sh, w.x, w.y, (rand() - 0.5) * 0.3, [r / 255, gg / 255, b / 255], 0.55, cell / 1.25);
+    put(sh, w.x, w.y, (rand() - 0.5) * 0.3, [r / 255, gg / 255, b / 255], 0.92, cell / 1.25);
   }
   return sh.s.length ? pack(sh) : null;
 }
@@ -324,7 +336,8 @@ function snap(sh) {
 function reset() {
   timers.forEach(clearTimeout); timers = [];
   again.classList.remove("show");
-  bouquetT0 = -1; idle = false;
+  bouquetT0 = -1; idle = false; handedOff = false;
+  canvas.style.transition = "none"; canvas.style.opacity = "1";
   const flowers = bouquetPixels();
   if (flowers) {
     snap(flowers);
@@ -416,10 +429,7 @@ function frameLoop() {
     const v = new THREE.Vector3(0, -1.95, 0).applyMatrix4(group.matrixWorld).project(camera);
     openBtn.style.top = ((1 - v.y) / 2 * innerHeight + 26) + "px";
   }
-  if (stage === "trailOff" && t >= 1) {
-    if (!idle) { idle = true; renderer.setRenderTarget(null); renderer.clear(); }
-    requestAnimationFrame(frameLoop); return;
-  }
+  if (idle) { requestAnimationFrame(frameLoop); return; }
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.clear(); renderer.render(postScene, postCam);
   requestAnimationFrame(frameLoop);
@@ -433,7 +443,6 @@ const fontsReady = Promise.race([
 fontsReady.then(() => {
   shapes.envelope = pack(envelopeShape());
   shapes.name = pack(nameShape());
-  shapes.ring = pack(ringShape());
 
   // Start from a loose cloud that gathers into the envelope.
   const cloud = shape(); sparkles(cloud, 4000, 16, PINK);
