@@ -145,6 +145,26 @@ function nameShape() {
   sparkles(sh, 500, 11, PINK);
   return sh;
 }
+function heartShape() {
+  const sh = shape(), rows = [
+    ".XX...XX.",
+    "XHHX.XXXX",
+    "XHXXXXXXX",
+    "XXXXXXXXX",
+    ".XXXXXXX.",
+    "..XXXXX..",
+    "...XXX...",
+    "....X...."];
+  const px = 0.42, cy = 0.4, w = rows[0].length, h = rows.length;
+  rows.forEach((r, j) => [...r].forEach((ch, i) => {
+    if (ch === ".") return;
+    const edge = j === 0 || i === 0 || i === w - 1 || rows[j - 1][i] === "." || r[i - 1] === "." || r[i + 1] === "." || (rows[j + 1] || "")[i] === "." || !rows[j + 1];
+    const col = ch === "H" ? HOT : edge ? MAG : mix(MAG, PINK, 0.45);
+    for (let k = 0; k < 70; k++) put(sh, (i - (w - 1) / 2 + rand() - 0.5) * px, cy + ((h - 1) / 2 - j + rand() - 0.5) * px + 0.15, 0, col, ch === "H" ? 0.6 : 0.46, 0.055);
+  }));
+  sparkles(sh, 400, 9, PINK);
+  return sh;
+}
 function butterflyShape() {
   const sh = shape(), S = 1.25, cy = 0.4;
   const ML = [120 / 255, 222 / 255, 1], MB = [26 / 255, 120 / 255, 246 / 255], ME = [22 / 255, 34 / 255, 84 / 255];
@@ -181,7 +201,7 @@ function envelopeShape() {
     g.beginPath(); g.moveTo(150 + r, 150); g.arcTo(750, 150, 750, 550, r); g.arcTo(750, 550, 150, 550, r); g.arcTo(150, 550, 150, 150, r); g.arcTo(150, 150, 750, 150, r); g.closePath(); g.stroke();
     g.beginPath(); g.moveTo(158, 158); g.lineTo(450, 322); g.lineTo(742, 158); g.stroke();
     g.beginPath(); g.moveTo(158, 542); g.lineTo(214, 512); g.moveTo(742, 542); g.lineTo(686, 512); g.stroke();
-    g.fillStyle = "#fff"; g.save(); g.translate(450, 300); g.scale(2.4, 2.4);
+    g.fillStyle = "#fff"; g.save(); g.translate(450, 296); g.scale(3.4, 3.4);
     g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -24, 0, -10); g.bezierCurveTo(12, -24, 26, -6, 0, 12); g.fill(); g.restore();
   }, 8.6, 0, 0, 2, [MAG, PINK], 0.05, true);
   fromCanvas(sh, 900, 640, g => {
@@ -198,9 +218,16 @@ function envelopeShape() {
     };
     g.imageSmoothingEnabled = false;
     const k = 8, a = line("FOR YOU", 1), b = line("AMNA", 2);
+    // Each letter's number in the hop wave: 2 + index (the shader reads anything ≥ 1.5 as a letter).
+    const wk = 8.6 / 900, ax = 450 - a.w * k / 2, bx = 450 - b.w * k / 2;
+    ORD = (y, x) => {
+      const cx = x / wk + 450, cy = 320 - y / wk;
+      return cy < 457 ? 2 + Math.max(0, Math.floor((cx - ax) / (9 * k))) : 9 + Math.max(0, Math.floor((cx - bx) / (10 * k)));
+    };
     g.drawImage(a.c, Math.round(450 - a.w * k / 2), 414 - 5 * k, a.c.width * k, 10 * k);
     g.drawImage(b.c, Math.round(450 - b.w * k / 2), 500 - 5 * k, b.c.width * k, 10 * k);
   }, 8.6, 0, 0, 2, [PINK, HOT], 0.045, 0.5);
+  ORD = null;
   // Faint paper inside the outline.
   for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
   sparkles(sh, 700, 11, PINK);
@@ -229,16 +256,16 @@ const group = new THREE.Group(); scene.add(group);
 
 const geo = new THREE.BufferGeometry();
 const attr = (n, s) => new THREE.BufferAttribute(new Float32Array(N * s), s);
-const pA = attr(N, 3), pB = attr(N, 3), cA = attr(N, 4), cB = attr(N, 4), sA = attr(N, 1), sB = attr(N, 1), rn = attr(N, 1), oB = attr(N, 1);
+const pA = attr(N, 3), pB = attr(N, 3), cA = attr(N, 4), cB = attr(N, 4), sA = attr(N, 1), sB = attr(N, 1), rn = attr(N, 1), oB = attr(N, 1), oA = attr(N, 1);
 for (let i = 0; i < N; i++) rn.array[i] = rand();
 geo.setAttribute("position", pB); geo.setAttribute("pA", pA); geo.setAttribute("pB", pB);
-geo.setAttribute("cA", cA); geo.setAttribute("cB", cB); geo.setAttribute("sA", sA); geo.setAttribute("sB", sB); geo.setAttribute("rnd", rn); geo.setAttribute("oB", oB);
+geo.setAttribute("cA", cA); geo.setAttribute("cB", cB); geo.setAttribute("sA", sA); geo.setAttribute("sB", sB); geo.setAttribute("rnd", rn); geo.setAttribute("oB", oB); geo.setAttribute("oA", oA);
 geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50);
 
-const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 } };
+const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 }, uBeat: { value: 0 } };
 const VS = `
-attribute vec3 pA; attribute vec3 pB; attribute vec4 cA; attribute vec4 cB; attribute float sA; attribute float sB; attribute float rnd; attribute float oB;
-uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble, uFlap;
+attribute vec3 pA; attribute vec3 pB; attribute vec4 cA; attribute vec4 cB; attribute float sA; attribute float sB; attribute float rnd; attribute float oB; attribute float oA;
+uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble, uFlap, uBeat;
 varying vec4 vC;
 vec3 swirl(vec3 p, float s) {
   if (s <= 0.001) return p;
@@ -250,11 +277,18 @@ vec3 swirl(vec3 p, float s) {
   p.yz = mat2(c, -si, si, c) * p.yz;
   return p;
 }
+// Letters hop one after another in whole font pixels, like an old game's title screen.
+float hop(float o) {
+  if (o < 1.5) return 0.0;
+  float s = sin(uTime * 4.2 - (o - 2.0) * 0.62);
+  return floor(max(s, 0.0) * 2.6) * 0.0765;
+}
 void main() {
-  float delay = mix(rnd, clamp(oB + (rnd - 0.5) * 0.05, 0.0, 1.0), uOrd);
+  float delay = mix(rnd, clamp(min(oB, 1.0) + (rnd - 0.5) * 0.05, 0.0, 1.0), uOrd);
   float k = clamp(uT * (1.0 + 0.8 * uOrd) * 1.55 - delay * (0.55 + 0.9 * uOrd), 0.0, 1.0);
   k = k * k * (3.0 - 2.0 * k);
   vec3 a = swirl(pA, uSwA), b = swirl(pB, uSwB);
+  a.y += hop(oA); b.y += hop(oB);
   vec3 d = normalize(vec3(sin(rnd * 91.7), cos(rnd * 57.3), sin(rnd * 23.9)) + 1e-4);
   d = normalize(mix(d, vec3(pB.x * 0.35, 0.25 + 0.5 * rnd, 0.8), uBloom));
   float fly = sin(3.14159 * k);
@@ -262,6 +296,7 @@ void main() {
   vec3 m = a + vec3(d.x * 1.3, -1.1 - 1.7 * rnd, d.z * 0.9);
   vec3 arc = (1.0 - k) * (1.0 - k) * a + 2.0 * k * (1.0 - k) * m + k * k * b;
   vec3 p = mix(straight, arc, uCrumble);
+  p.xy = vec2(0.0, 0.55) + (p.xy - vec2(0.0, 0.55)) * (1.0 + uBeat);
   p.x *= mix(1.0, 0.22 + 0.78 * abs(sin(uTime * 9.0)), uFlap);
   vec4 c = mix(cA, cB, k);
   float dust = uDust * sin(3.14159 * k);
@@ -269,6 +304,8 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = max(1.0, mix(sA, sB, k) * uSizeMul * uPix / -mv.z);
+  float lift = max(step(1.5, oA) * (1.0 - k) * hop(oA), step(1.5, oB) * k * hop(oB));
+  c.rgb = mix(c.rgb, vec3(1.0, 0.9, 0.97), min(1.0, lift * 4.0));
   float tw = mix(1.0, 0.82 + 0.18 * sin(uTime * 2.4 + rnd * 40.0), uTwinkle);
   vC = vec4(c.rgb, c.a * tw);
 }`;
@@ -293,9 +330,9 @@ group.add(solidPts, glowPts);
 /* ---------- scenes ---------- */
 let shapes = {};
 function setB(s) {
-  pA.array.set(pB.array); cA.array.set(cB.array); sA.array.set(sB.array);
+  pA.array.set(pB.array); cA.array.set(cB.array); sA.array.set(sB.array); oA.array.set(oB.array);
   pB.array.set(s.P); cB.array.set(s.C); sB.array.set(s.S); oB.array.set(s.O);
-  for (const a of [pA, pB, cA, cB, sA, sB, oB]) a.needsUpdate = true;
+  for (const a of [pA, pB, cA, cB, sA, sB, oA, oB]) a.needsUpdate = true;
 }
 let morph = { start: 0, dur: 1, solidA: 0, solidB: 0 };
 let now = 0;
@@ -304,8 +341,8 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
   U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "name" ? 1 : 0;
-  U.uBloom.value = 0; U.uDust.value = name === "butterfly" ? 0.5 : name === "name" ? 0.3 : 0; U.uCrumble.value = 0; U.uFlap.value = 0;
-  glowMat.uniforms.uTwinkle.value = name === "envelope" || name === "ring" || name === "ring2" ? 1 : 0;
+  U.uBloom.value = 0; U.uDust.value = name === "butterfly" ? 0.45 : name === "name" ? 0.35 : name === "heart" ? 0.4 : 0; U.uCrumble.value = 0; U.uFlap.value = 0;
+  glowMat.uniforms.uTwinkle.value = name === "envelope" ? 1 : 0;
   stage = name;
 }
 let stage = "intro", playT0 = -1, timers = [];
@@ -416,15 +453,15 @@ function play() {
   openBtn.classList.add("gone");
   shapes.bouquet = bouquetShape();
   handedOff = false; loop.pause(); loop.currentTime = 0;
-  // 1. the letter spins into a swirl  2. the swirl writes Amna
-  // 3. Amna spins into a swirl again  4. the bouquet opens out of the swirl
-  go("ring", 2.0, 1, 0, 2.0);
-  later(2600, () => go("name", 2.8, 0, 0, 1.0));
-  later(7000, () => go("ring2", 2.2, 1, 0, 1.4));
-  later(9600, () => go("butterfly", 2.2, 0, 0, 1.0));
-  later(12600, flyAway);
-  later(12600 + 1800, playBouquet);
-  later(20000, () => again.classList.add("show"));
+  // 1. the letter flows, left to right, into the name Amna
+  // 2. Amna gathers into a beating pixel heart  3. the heart opens its halves as wings
+  // 4. the butterfly flies to the bouquet video, whose butterfly builds the flowers
+  go("name", 3.0, 0, 0, 1.3);
+  later(5400, () => go("heart", 2.2, 0, 0, 0.9));
+  later(9000, () => go("butterfly", 1.9, 0, 0, 0.7));
+  later(11300, flyAway);
+  later(11300 + 1800, playBouquet);
+  later(18700, () => again.classList.add("show"));
 }
 // The particle butterfly flies to where the bouquet's own butterfly begins, at its size.
 function flyAway() {
@@ -452,7 +489,7 @@ function bouquetPixels() {
 }
 // Put every particle exactly on a shape, with no morph.
 function snap(sh) {
-  for (const [a, b] of [[pA, sh.P], [pB, sh.P], [cA, sh.C], [cB, sh.C], [sA, sh.S], [sB, sh.S], [oB, sh.O]]) { a.array.set(b); a.needsUpdate = true; }
+  for (const [a, b] of [[pA, sh.P], [pB, sh.P], [cA, sh.C], [cB, sh.C], [sA, sh.S], [sB, sh.S], [oA, sh.O], [oB, sh.O]]) { a.array.set(b); a.needsUpdate = true; }
   U.uSwA.value = U.uSwB.value = 0; U.uT.value = 1;
   morph = { start: now - 10, dur: 1, solidA: 0, solidB: 0 };
   stage = "crumble"; idle = false;
@@ -553,6 +590,8 @@ function frameLoop() {
   group.rotation.y = sway;
   camera.position.set(0, look * 0.6, z); camera.lookAt(0, look, 0);
   setCells(curCell());
+  const beat = stage === "heart" && t > 0.85 ? Math.pow(Math.max(0, Math.sin(now * 5.2)), 10) * 0.09 : 0;
+  U.uBeat.value += (beat - U.uBeat.value) * Math.min(1, dt * 18);
   if (stage === "butterfly" && t >= 1) U.uFlap.value = Math.min(1, U.uFlap.value + dt * 2);
   if (bfly) {
     const u = sstep(0, 1, (now - bfly.t0) / bfly.dur);
@@ -578,8 +617,7 @@ const fontsReady = Promise.race([
 function buildLetter() {
   placeView();
   shapes.envelope = pack(envelopeShape(), true);
-  shapes.ring = pack(ringShape(MAG, HOT));
-  shapes.ring2 = pack(ringShape(MAG, hex("#fa62a8")));
+  shapes.heart = pack(heartShape(), true);
   shapes.butterfly = pack(butterflyShape(), true);
   shapes.name = pack(nameShape(), true);
 }
