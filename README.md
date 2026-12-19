@@ -2,9 +2,9 @@
 
 A small animated greeting page.
 
-1. A glowing pink pixel envelope (with a big heart) marked **FOR YOU / AMNA**, whose letters hop one after another like an old game's title screen, waits with an **OPEN** button.
-2. The envelope flows, left to right, into the name **Amna**.
-3. The name gathers into a beating pixel heart, the heart opens its halves into a blue butterfly, and the butterfly flies to where the bouquet video's own butterfly starts; that one flies on, trailing the dust that builds the bouquet, which then turns in a loop.
+1. A glowing pink pixel envelope marked **FOR YOU / AMNA** floats and rocks gently; its big heart beats and its letters hop one after another like an old game's title screen. An **OPEN** button waits below.
+2. The envelope flows, left to right, into the name **Amna**, which sways like a ribbon.
+3. The name scatters into a soft swirl, the swirl gathers into a blue butterfly, and the butterfly flies to where the bouquet video's own butterfly starts; that one flies on, trailing the dust that builds the bouquet, which then turns in a loop.
 4. **PLAY AGAIN** crumbles the bouquet, as it looks at that moment, into particles that rebuild the envelope.
 
 ## Files
