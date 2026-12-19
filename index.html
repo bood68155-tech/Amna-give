@@ -309,11 +309,12 @@ geo.setAttribute("position", pB); geo.setAttribute("pA", pA); geo.setAttribute("
 geo.setAttribute("cA", cA); geo.setAttribute("cB", cB); geo.setAttribute("sA", sA); geo.setAttribute("sB", sB); geo.setAttribute("rnd", rn); geo.setAttribute("oB", oB); geo.setAttribute("oA", oA);
 geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50);
 
-const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 }, uBeat: { value: 0 }, uSway: { value: 0 }, uGather: { value: 0 }, uRigid: { value: 0 }, uFC: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() } };
+const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 }, uBeat: { value: 0 }, uSway: { value: 0 }, uGather: { value: 0 }, uRigid: { value: 0 }, uFC: { value: new THREE.Vector2() }, uLand: { value: new THREE.Vector3(0, 0, 1) }, uOff: { value: new THREE.Vector2() } };
 const VS = `
 attribute vec3 pA; attribute vec3 pB; attribute vec4 cA; attribute vec4 cB; attribute float sA; attribute float sB; attribute float rnd; attribute float oB; attribute float oA;
 uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble, uFlap, uBeat, uSway, uGather, uRigid;
 uniform vec2 uFC, uOff;
+uniform vec3 uLand;
 varying vec4 vC;
 vec3 swirl(vec3 p, float s) {
   if (s <= 0.001) return p;
@@ -352,6 +353,10 @@ void main() {
   d = normalize(mix(d, vec3(pB.x * 0.35, 0.25 + 0.5 * rnd, 0.8), uBloom));
   float fly = sin(3.14159 * k);
   vec3 straight = mix(a, b, k) + d * fly * uFly * (0.5 + rnd);
+  // Landing: the butterfly keeps its own shape while it shrinks and glides to the video's
+  // butterfly, and only at the very end settles pixel by pixel into the video's picture.
+  vec3 am = mix(a, vec3(uLand.xy + (a.xy - vec2(0.0, 0.4)) * uLand.z, a.z), k);
+  straight = mix(straight, mix(am, b, smoothstep(0.62, 1.0, k)), uRigid);
   vec3 m = a + vec3(d.x * 1.3, -1.1 - 1.7 * rnd, d.z * 0.9);
   vec3 arc = (1.0 - k) * (1.0 - k) * a + 2.0 * k * (1.0 - k) * m + k * k * b;
   float ga = rnd * 43.0;
@@ -363,7 +368,7 @@ void main() {
   float flapW = mix(1.0, 0.22 + 0.78 * abs(sin(uTime * 9.0)), uFlap);
   p.x = uFC.x + (p.x - uFC.x) * flapW;
   p.xy += uOff;
-  vec4 c = mix(cA, cB, k);
+  vec4 c = mix(cA, cB, mix(k, smoothstep(0.55, 1.0, k), uRigid));
   float dust = uDust * sin(3.14159 * k);
   c = vec4(mix(c.rgb, vec3(1.0, 0.94, 0.97), 0.55 * dust), max(c.a, 0.6 * dust * step(0.01, cB.a)));
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -490,7 +495,9 @@ function landingShape() {
   }
   const n = sh.s.length;
   if (n < 8) return null;
-  const P = pack(sh, true); P.cx = sx / n; P.cy = sy / n;
+  let x0 = 1e9, x1 = -1e9;
+  for (let i = 0; i < n; i++) { x0 = Math.min(x0, sh.p[i * 3]); x1 = Math.max(x1, sh.p[i * 3]); }
+  const P = pack(sh, true); P.cx = sx / n; P.cy = sy / n; P.w = x1 - x0;
   return P;
 }
 // Once the particles have settled into the first frame, that same frame appears under
@@ -549,7 +556,7 @@ function play() {
     // The butterfly glides down onto the very spot (and pose) where the video's butterfly
     // begins; once it is there the two are the same picture, so the video simply carries on.
     const L = landingShape();
-    if (L) { shapes.landing = L; U.uFlap.value = 1; go("landing", 3.4, 0, 0, 0); }
+    if (L) { shapes.landing = L; U.uLand.value.set(L.cx, L.cy, L.w / 2.6); U.uFlap.value = 1; go("landing", 3.4, 0, 0, 0); }
     else { flyAway(); later(2600, playBouquet); }
   });
   later(19400, () => again.classList.add("show"));
@@ -690,6 +697,10 @@ function frameLoop() {
     // Wings keep beating on the way down and settle as it lands; it sways as it drops.
     U.uFlap.value = fade;
     U.uFC.value.set(L.cx * kk, 0);
+    // Smaller means more particles per screen pixel: dim them so it stays blue, not white.
+    const sc = 1 + (L.w / 2.6 - 1) * kk;
+    const landDim = 1 + (Math.min(1, sc * sc * 2) - 1) * (1 - sstep(0.75, 1, kk));
+    glowMat.uniforms.uOp.value *= landDim;
     U.uOff.value.set(0.7 * Math.sin(TAU * 1.25 * kk) * Math.sin(Math.PI * kk), 0.25 * Math.sin(Math.PI * kk));
     if (kk >= 1 && !handedOff) playBouquet();
   }
