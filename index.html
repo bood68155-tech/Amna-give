@@ -109,30 +109,53 @@ function sparkles(sh, n, spread, col) {
 
 const PINK = hex("#ff8fd0"), HOT = hex("#ffe1f3"), MAG = hex("#ff2d95"), TEAL = hex("#3fe0c5");
 
+function placeView() {
+  group.position.y = 0.3; group.updateMatrixWorld();
+  camera.position.set(0, 0.18, zFit); camera.lookAt(0, 0.3, 0); camera.updateMatrixWorld();
+}
+// Pixel art: a drawing laid onto the screen's own pixel grid, one particle per pixel cell,
+// so edges stay crisp and nothing doubles up.
+function fromGrid(sh, w, h, draw, worldW, cx, cy, lo, hi, alpha) {
+  const src = document.createElement("canvas"); src.width = w; src.height = h; draw(src.getContext("2d"));
+  const c = new THREE.Vector3(cx, cy, 0).add(group.position).project(camera);
+  const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+  const a = toWorld(0, 0), b = toWorld(cellX, 0), cell = b.x - a.x;
+  const cols = Math.round(worldW / cell), rows = Math.round(worldW * h / w / cell * cellX / cellY);
+  const i0 = Math.round(sx / cellX - cols / 2), j0 = Math.round(sy / cellY - rows / 2);
+  const small = document.createElement("canvas"); small.width = cols; small.height = rows;
+  const g = small.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, cols, rows);
+  const d = g.getImageData(0, 0, cols, rows).data;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const v = d[(j * cols + i) * 4 + 3];
+    if (v < 96) continue;
+    const p = toWorld((i0 + i + 0.5) * cellX, (j0 + j + 0.5) * cellY);
+    put(sh, p.x, p.y, 0, v > 200 ? hi : lo, alpha, cell / 1.25);
+  }
+}
 function nameShape() {
   const sh = shape(), W = Math.min(11, 0.88 * zFit * 0.728 * camera.aspect);
   ORD = (y, x) => Math.min(1, Math.max(0, x / W + 0.5));
-  fromCanvas(sh, 1200, 460, g => {
+  fromGrid(sh, 1200, 460, g => {
     g.fillStyle = "#fff"; g.strokeStyle = "#fff"; g.lineWidth = 16; g.lineJoin = "round";
     g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "340px 'Great Vibes', cursive"; g.strokeText("Amna", 600, 228); g.fillText("Amna", 600, 228);
-  }, W, 0, 0.5, 2, [MAG, PINK], 0.055, 0.34);
+  }, W, 0, 0.5, MAG, PINK, 0.95);
   ORD = null;
   sparkles(sh, 500, 11, PINK);
   return sh;
 }
 function envelopeShape() {
   const sh = shape();
-  fromCanvas(sh, 900, 640, g => {
-    g.strokeStyle = "#fff"; g.lineWidth = 7; g.lineJoin = "round"; g.lineCap = "round";
+  fromGrid(sh, 900, 640, g => {
+    g.strokeStyle = "#fff"; g.lineWidth = 8; g.lineJoin = "round"; g.lineCap = "round";
     const r = 18;
     g.beginPath(); g.moveTo(150 + r, 150); g.arcTo(750, 150, 750, 550, r); g.arcTo(750, 550, 150, 550, r); g.arcTo(150, 550, 150, 150, r); g.arcTo(150, 150, 750, 150, r); g.closePath(); g.stroke();
     g.beginPath(); g.moveTo(158, 158); g.lineTo(450, 322); g.lineTo(742, 158); g.stroke();
     g.beginPath(); g.moveTo(158, 542); g.lineTo(214, 512); g.moveTo(742, 542); g.lineTo(686, 512); g.stroke();
     g.fillStyle = "#fff"; g.save(); g.translate(450, 312); g.scale(1.7, 1.7);
     g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -24, 0, -10); g.bezierCurveTo(12, -24, 26, -6, 0, 12); g.fill(); g.restore();
-  }, 8.6, 0, 0, 2, [MAG, PINK], 0.05, true);
-  fromCanvas(sh, 900, 640, g => {
+  }, 8.6, 0, 0, MAG, PINK, 0.85);
+  fromGrid(sh, 900, 640, g => {
     g.fillStyle = "#fff"; g.font = "60px 'Press Start 2P', monospace"; g.textBaseline = "middle";
     // Letter by letter, with clear space between them.
     const spaced = (text, y, gap) => {
@@ -141,7 +164,7 @@ function envelopeShape() {
       [...text].forEach((ch, i) => { g.fillText(ch, x, y); x += ws[i] + gap; });
     };
     spaced("FOR YOU", 410, 10); spaced("AMNA", 492, 16);
-  }, 8.6, 0, 0, 2, [PINK, HOT], 0.05, 0.62);
+  }, 8.6, 0, 0, PINK, HOT, 0.95);
   // Faint paper inside the outline.
   for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
   sparkles(sh, 700, 11, PINK);
@@ -199,7 +222,6 @@ void main() {
   vec3 d = normalize(vec3(sin(rnd * 91.7), cos(rnd * 57.3), sin(rnd * 23.9)) + 1e-4);
   d = normalize(mix(d, vec3(pB.x * 0.35, 0.25 + 0.5 * rnd, 0.8), uBloom));
   p += d * fly * uFly * (0.5 + rnd);
-  p += 0.012 * vec3(sin(uTime * 1.7 + rnd * 60.0), cos(uTime * 1.3 + rnd * 80.0), 0.0);
   vec4 c = mix(cA, cB, k);
   float dust = uDust * sin(3.14159 * k);
   c = vec4(mix(c.rgb, vec3(1.0, 0.94, 0.97), 0.55 * dust), max(c.a, 0.6 * dust * step(0.01, cB.a)));
@@ -240,9 +262,9 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   setB(shapes[name]);
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
-  U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "bouquet" || name === "name" ? 1 : 0;
-  U.uBloom.value = 0; U.uDust.value = name === "bouquet" ? 1 : 0;
-  glowMat.uniforms.uTwinkle.value = name === "bouquet" || name === "envelope" ? 0 : 1;
+  U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "bouquet" || name === "name" || name === "nameOut" ? 1 : 0;
+  U.uBloom.value = 0; U.uDust.value = name === "bouquet" ? 1 : name === "nameOut" ? 0.6 : 0;
+  glowMat.uniforms.uTwinkle.value = name === "nameOut" ? 1 : 0;
   stage = name;
 }
 let stage = "intro", playT0 = -1, timers = [];
@@ -275,22 +297,32 @@ function toWorld(px, py) {
 // The bouquet's first frame, read cell by cell, as particle targets: the name flies
 // into exactly what the video shows on its first frame, built from the bottom up.
 const firstImg = {};
+// Draw the bouquet (its first-frame image, or the live video) onto the screen's pixel grid.
+function gridOver(src) {
+  const box = videoBox(), W = box.C.w * box.s, H = box.C.h * box.s;
+  const i0 = Math.floor(box.x / cellX), j0 = Math.floor(box.y / cellY);
+  const cols = Math.ceil((box.x + W) / cellX) - i0, rows = Math.ceil((box.y + H) / cellY) - j0;
+  const cv = document.createElement("canvas"); cv.width = cols; cv.height = rows;
+  const g = cv.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high";
+  let d = null;
+  try { g.drawImage(src, (box.x - i0 * cellX) / cellX, (box.y - j0 * cellY) / cellY, W / cellX, H / cellY); d = g.getImageData(0, 0, cols, rows).data; } catch (e) {}
+  const a = toWorld(0, 0), b = toWorld(cellX, 0);
+  return { d, cols, rows, i0, j0, cell: b.x - a.x };
+}
 function bouquetShape() {
   const img = firstImg[cut];
   if (!img || !img.complete || !img.naturalWidth) return null;
-  const box = videoBox(), cw = Math.round(box.C.w * box.s / PX), ch = Math.round(box.C.h * box.s / PX), step = box.C.w / cw;
-  const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
-  const g = cv.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, cw, ch);
-  let d; try { d = g.getImageData(0, 0, cw, ch).data; } catch (e) { return null; }
-  const sh = shape(), o = toWorld(box.x, box.y), q = toWorld(box.x + step * box.s, box.y), cell = Math.abs(q.x - o.x);
+  const G = gridOver(img), cw = G.cols, ch = G.rows, d = G.d;
+  if (!d) return null;
+  const sh = shape(), cell = G.cell;
   let top = ch, bottom = 0;
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = (y * cw + x) * 4; if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 >= 24) { top = Math.min(top, y); bottom = Math.max(bottom, y); } }
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
     const i = (y * cw + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2];
     if (r * 0.3 + gg * 0.59 + b * 0.11 < 24) continue;
-    const w = toWorld(box.x + (x + 0.5) * step * box.s, box.y + (y + 0.5) * step * box.s);
+    const w = toWorld((G.i0 + x + 0.5) * cellX, (G.j0 + y + 0.5) * cellY);
     ORD = () => (bottom - y) / Math.max(1, bottom - top);
-    put(sh, w.x, w.y, 0, [r / 255, gg / 255, b / 255], 0.85, cell * 1.2 / 1.25);
+    put(sh, w.x, w.y, 0, [r / 255, gg / 255, b / 255], 0.9, cell / 1.25);
   }
   ORD = null;
   return sh.s.length ? pack(sh, true) : null;
@@ -336,26 +368,23 @@ function play() {
   shapes.bouquet = bouquetShape();
   handedOff = false; loop.pause(); loop.currentTime = 0;
   go("name", 3.4, 0, 0, 0.5);
-  later(5800, () => { if (shapes.bouquet) go("bouquet", 6.0, 0, 0, 0.45); });
-  later(5800 + 6000, playBouquet);
-  later(17500, () => again.classList.add("show"));
+  later(5400, () => go("nameOut", 1.9, 0, 0, 0.3));
+  later(7350, () => { if (shapes.bouquet) go("bouquet", 6.0, 0, 0, 0.45); });
+  later(7350 + 6000, playBouquet);
+  later(19000, () => again.classList.add("show"));
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
   const v = loop;
   if (!cut || v.readyState < 2) return null;
-  const box = videoBox(), cw = Math.round(box.C.w * box.s / PX), ch = Math.round(box.C.h * box.s / PX), step = box.C.w / cw;
-  const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
-  const g = cv.getContext("2d", { willReadFrequently: true });
-  try { g.drawImage(v, 0, 0, cw, ch); } catch (e) { return null; }
-  let d; try { d = g.getImageData(0, 0, cw, ch).data; } catch (e) { return null; }
-  const sh = shape(), o = toWorld(box.x, box.y), q = toWorld(box.x + step * box.s, box.y);
-  const cell = Math.abs(q.x - o.x);
+  const G = gridOver(v), cw = G.cols, ch = G.rows, d = G.d;
+  if (!d) return null;
+  const sh = shape(), cell = G.cell;
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
     const i = (y * cw + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2];
     if (r * 0.3 + gg * 0.59 + b * 0.11 < 24) continue;
-    const w = toWorld(box.x + (x + 0.5) * step * box.s, box.y + (y + 0.5) * step * box.s);
-    put(sh, w.x, w.y, (rand() - 0.5) * 0.3, [r / 255, gg / 255, b / 255], 0.92, cell / 1.25);
+    const w = toWorld((G.i0 + x + 0.5) * cellX, (G.j0 + y + 0.5) * cellY);
+    put(sh, w.x, w.y, 0, [r / 255, gg / 255, b / 255], 0.9, cell / 1.25);
   }
   return sh.s.length ? pack(sh, true) : null;
 }
@@ -386,7 +415,7 @@ canvas.addEventListener("click", () => { if (stage === "envelope" && U.uT.value 
 again.addEventListener("click", reset);
 
 /* ---------- loop ---------- */
-let zFit = 14, bouquetT0 = -1, PX = 3, idle = false;
+let zFit = 14, bouquetT0 = -1, PX = 3, idle = false, cellX = 3, cellY = 3;
 const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat });
 const post = new THREE.ShaderMaterial({
   uniforms: { tex: { value: rt.texture }, cells: { value: new THREE.Vector2(16, 16) }, px: { value: 3 } },
@@ -435,9 +464,13 @@ function setCells(c) {
   const W = Math.round(innerWidth * renderer.getPixelRatio()), H = Math.round(innerHeight * renderer.getPixelRatio());
   const bw = Math.ceil(W / c), bh = Math.ceil(H / c);
   rt.setSize(bw, bh); post.uniforms.cells.value.set(bw, bh); post.uniforms.px.value = c;
+  cellX = innerWidth / bw; cellY = innerHeight / bh;
   U.uPix.value = bh / (2 * Math.tan(THREE.MathUtils.degToRad(20)));
 }
-addEventListener("resize", () => { resize(); loadCut(); }); resize(); loadCut();
+addEventListener("resize", () => {
+  resize(); loadCut();
+  if (shapes.envelope && playT0 < 0 && stage === "envelope") { buildLetter(); snap(shapes.envelope); stage = "envelope"; }
+}); resize(); loadCut();
 
 const clock = new THREE.Clock();
 function frameLoop() {
@@ -454,7 +487,6 @@ function frameLoop() {
     const bt = now - bouquetT0;
     z = zFit * (camera.aspect > 1 ? 1.5 : 1.32); sway = 0.22 * Math.sin(bt * 0.3) * sstep(4, 8, bt);
   }
-  group.position.y += ((bouquetT0 >= 0 ? (camera.aspect > 1 ? 1.2 : 1.45) : 0.3) - group.position.y) * Math.min(1, dt * 2);
   group.rotation.y = sway;
   camera.position.set(0, look * 0.6, z); camera.lookAt(0, look, 0);
   setCells(curCell());
@@ -473,9 +505,23 @@ const fontsReady = Promise.race([
   Promise.all([document.fonts.load("300px 'Great Vibes'"), document.fonts.load("40px 'Press Start 2P'")]),
   new Promise(r => setTimeout(r, 2500))
 ]);
-fontsReady.then(() => {
+function buildLetter() {
+  placeView();
   shapes.envelope = pack(envelopeShape(), true);
   shapes.name = pack(nameShape(), true);
+  shapes.nameOut = fadeAway(shapes.name);
+}
+// The name leaves: each particle drifts up and out as faint dust, left letters first.
+function fadeAway(s) {
+  const P = s.P.slice(), C = s.C.slice();
+  for (let i = 0; i < N; i++) {
+    P[i * 3] += (rand() - 0.5) * 1.2; P[i * 3 + 1] += 0.3 + rand() * 1.2; P[i * 3 + 2] += (rand() - 0.5) * 1.0;
+    C[i * 4 + 3] *= 0.55;
+  }
+  return { P, C, S: s.S.slice(), O: s.O.slice() };
+}
+fontsReady.then(() => {
+  buildLetter();
 
   // Start from a loose cloud that gathers into the envelope.
   const cloud = shape(); sparkles(cloud, 4000, 16, PINK);

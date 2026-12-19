@@ -4,7 +4,7 @@ A small animated greeting page.
 
 1. A pink pixel envelope marked **FOR YOU / AMNA** waits with an **OPEN** button.
 2. The envelope's particles write **Amna**, left to right.
-3. The name's particles fly into the bouquet's first frame, building it from the bottom up, and the bouquet video carries on from that frame: pink lilies and roses drawn in tiny code characters, on the same plum background, turning with a blue butterfly.
+3. The name drifts away as dust, left letters first; the dust then gathers into the bouquet's first frame, building it from the bottom up, and the bouquet video carries on from that frame: pink lilies and roses drawn in tiny code characters, on the same plum background, turning with a blue butterfly.
 4. **PLAY AGAIN** crumbles the bouquet, as it looks at that moment, into particles that rebuild the envelope.
 
 ## Files
