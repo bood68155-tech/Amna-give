@@ -232,8 +232,46 @@ function envelopeShape() {
     g.drawImage(b.c, Math.round(450 - b.w * k / 2), 500 - 5 * k, b.c.width * k, 10 * k);
   }, 8.6, 0, 0, 2, [PINK, HOT], 0.045, 0.5);
   ORD = null;
-  // Faint paper inside the outline.
-  for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
+  // Pixel-art colour, one particle per font pixel (8.6 / 112.5 world units), like a game sprite.
+  const PXW = 8.6 / 112.5, at = (i, j) => [(i + 0.5 - 56.25) * PXW, -(j + 0.5 - 40) * PXW];
+  const dot = (i, j, col, a, sz = 0.062) => { const [x, y] = at(i, j); put(sh, x, y, -0.01, col, a, sz); };
+  const PLUM = hex("#7a2a8f"), PLUM2 = hex("#4a1860"), VIO = hex("#8f5cff"), ROSE = hex("#ff5fa8");
+  // Paper: a two-tone dither inside the outline.
+  for (let j = 20; j < 68; j++) for (let i = 20; i < 93; i++) dot(i, j, (i + j) % 2 ? PLUM : PLUM2, 0.5);
+  // The flap: rose at the top fading to violet, dithered, so it reads as a fold.
+  for (let j = 20; j < 40; j++) {
+    const half = (40 - j) * (36.5 / 20.5);
+    for (let i = Math.ceil(56.25 - half); i <= Math.floor(56.25 + half); i++) {
+      const f = (j - 20) / 20;
+      if ((i + j) % 2 === 0 || f < 0.35) dot(i, j, mix(ROSE, VIO, f), 0.42 + 0.2 * (1 - f));
+    }
+  }
+  // A soft drop shadow under the words, one pixel down and right, in violet.
+  {
+    const line = (text, gap) => {
+      const c = document.createElement("canvas"); c.width = text.length * (8 + gap); c.height = 10;
+      const t = c.getContext("2d"); t.fillStyle = "#fff"; t.font = "8px 'Press Start 2P', monospace"; t.textBaseline = "top";
+      [...text].forEach((ch, i) => t.fillText(ch, i * (8 + gap), 1));
+      return { d: t.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, tw: text.length * (8 + gap) - gap };
+    };
+    for (const [text, gap, cyc] of [["FOR YOU", 1, 414], ["AMNA", 2, 500]]) {
+      const L = line(text, gap), x0 = Math.round(450 / 8 - L.tw / 2), y0 = Math.round(cyc / 8 - 5);
+      for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++)
+        if (L.d[(y * L.w + x) * 4 + 3] > 100) dot(x0 + x + 1, y0 + y + 1, VIO, 0.85);
+    }
+  }
+  // The heart gets a shine pixel and a deeper rim, and beats with it.
+  ORD = () => 20;
+  for (const [i, j] of [[51, 30], [52, 30], [51, 31]]) dot(i, j, [1, 1, 1], 0.7);
+  ORD = null;
+  // Little pixel stars around the letter, in gold, sky, lilac and pink.
+  const STAR = [hex("#ffd36b"), hex("#7fe6ff"), hex("#c9a2ff"), hex("#ff9fd2")];
+  [[8, 14], [104, 10], [12, 60], [100, 66], [30, 6], [84, 74], [4, 38], [108, 40], [62, 4], [40, 76]].forEach(([i, j], n) => {
+    const col = STAR[n % 4], big = n % 3 === 0;
+    dot(i, j, [1, 1, 1], 1, 0.075);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(i + di, j + dj, col, 1, 0.075);
+    if (big) for (const [di, dj] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) dot(i + di, j + dj, col, 0.6, 0.07);
+  });
   sparkles(sh, 700, 11, PINK);
   return sh;
 }
@@ -315,7 +353,8 @@ void main() {
   vec3 p = mix(mix(straight, arc, uCrumble), gather, uGather);
   p.y += uSway * 0.05 * sin(uTime * 2.2 - p.x * 0.9);
   p.xy = vec2(0.0, 0.55) + (p.xy - vec2(0.0, 0.55)) * (1.0 + uBeat);
-  p.x *= mix(1.0, 0.22 + 0.78 * abs(sin(uTime * 9.0)), uFlap);
+  float flapW = mix(1.0, 0.22 + 0.78 * abs(sin(uTime * 9.0)), uFlap);
+  p.x *= flapW;
   vec4 c = mix(cA, cB, k);
   float dust = uDust * sin(3.14159 * k);
   c = vec4(mix(c.rgb, vec3(1.0, 0.94, 0.97), 0.55 * dust), max(c.a, 0.6 * dust * step(0.01, cB.a)));
@@ -325,7 +364,7 @@ void main() {
   float lift = max((1.0 - k) * hop(oA), k * hop(oB));
   c.rgb = mix(c.rgb, vec3(1.0, 0.9, 0.97), min(1.0, lift * 4.0));
   float tw = mix(1.0, 0.82 + 0.18 * sin(uTime * 2.4 + rnd * 40.0), uTwinkle);
-  vC = vec4(c.rgb, c.a * tw);
+  vC = vec4(c.rgb, c.a * tw * (0.35 + 0.65 * flapW));
 }`;
 const glowMat = new THREE.ShaderMaterial({
   uniforms: Object.assign({}, U, { uOp: { value: 1 }, uSizeMul: { value: 1.25 }, uTwinkle: { value: 1 } }),
@@ -445,8 +484,8 @@ function playBouquet() {
   // The video's butterfly starts exactly where ours has landed; swap them and let it fly.
   stageEl.style.transition = "none"; intro.classList.add("on"); loop.classList.remove("on"); stageEl.classList.add("on");
   intro.play().catch(() => {});
-  canvas.style.transition = "opacity .35s ease"; canvas.style.opacity = "0";
-  later(400, () => { stageEl.style.transition = ""; idle = true; renderer.setRenderTarget(null); renderer.clear(); bfly = null; });
+  canvas.style.transition = "opacity .6s ease"; canvas.style.opacity = "0";
+  later(650, () => { stageEl.style.transition = ""; idle = true; renderer.setRenderTarget(null); renderer.clear(); bfly = null; });
 }
 intro.addEventListener("ended", () => { loop.currentTime = 0; loop.play().catch(() => {}); });
 loop.addEventListener("playing", () => { if (intro.classList.contains("on")) { loop.classList.add("on"); requestAnimationFrame(() => intro.classList.remove("on")); } });
@@ -477,9 +516,9 @@ function play() {
   //    whose butterfly builds the flowers
   go("name", 3.0, 0, 0, 1.3);
   later(5600, () => go("butterfly", 3.0, 0, 0, 0));
-  later(9600, flyAway);
-  later(9600 + 1800, playBouquet);
-  later(17000, () => again.classList.add("show"));
+  later(9400, flyAway);
+  later(9400 + 2600, playBouquet);
+  later(17800, () => again.classList.add("show"));
 }
 // The particle butterfly flies to where the bouquet's own butterfly begins, at its size.
 function flyAway() {
@@ -488,7 +527,7 @@ function flyAway() {
   const w = toWorld(box.x + B[0] * box.s, box.y + B[1] * box.s);
   const a = toWorld(0, 0), b = toWorld(1, 0), perPx = b.x - a.x;
   const s = Math.max(0.1, B[2] * box.s * perPx / 2.55);
-  bfly = { t0: now, dur: 1.8, x: w.x, y: w.y + 0.3 - 0.4 * s, s };
+  bfly = { t0: now, dur: 2.6, x: w.x, y: w.y + 0.3 - 0.4 * s, s };
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
@@ -613,9 +652,13 @@ function frameLoop() {
   if (stage === "butterfly" && t >= 1) U.uFlap.value = Math.min(1, U.uFlap.value + dt * 2);
   if (bfly) {
     const u = sstep(0, 1, (now - bfly.t0) / bfly.dur);
-    group.position.x = bfly.x * u;
-    group.position.y = 0.3 + (bfly.y - 0.3) * u + Math.sin(Math.PI * u) * 0.9;
-    group.scale.setScalar(1 + (bfly.s - 1) * u);
+    // A little loop in the air first, then a glide down to where the bouquet begins.
+    group.position.x = bfly.x * u + 1.5 * Math.sin(TAU * u) * (1 - u);
+    group.position.y = 0.3 + (bfly.y - 0.3) * u + 1.1 * Math.sin(Math.PI * u) + 0.5 * (1 - Math.cos(TAU * u)) * (1 - u);
+    const sc = 1 + (bfly.s - 1) * sstep(0.25, 1, u);
+    group.scale.setScalar(sc);
+    // Fewer pixels to fill as it shrinks: dim it so it stays blue instead of bleaching white.
+    glowMat.uniforms.uOp.value *= Math.min(1, Math.max(0.1, sc * sc * 1.8));
   } else if (!idle) {
     // The envelope floats gently up and down, like a letter held up in the air.
     group.position.x = 0; group.position.y = 0.3 + 0.07 * Math.sin(now * 1.3) * floatAmt; group.scale.setScalar(1);
