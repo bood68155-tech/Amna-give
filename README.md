@@ -2,9 +2,9 @@
 
 A small animated greeting page.
 
-1. A pink pixel envelope marked **FOR YOU** waits with an **OPEN** button.
-2. The envelope breaks into a swirl of particles that spell **Amna**.
-3. The name turns into dust that follows a blue butterfly's trail and builds a bouquet of pink lilies and roses, drawn in tiny code characters. The bouquet keeps turning.
+1. A pink pixel envelope marked **FOR YOU / AMNA** waits with an **OPEN** button.
+2. The envelope breaks into a swirl of particles.
+3. The swirl turns into dust that follows a blue butterfly's trail and builds a bouquet of pink lilies and roses, drawn in tiny code characters, on the same plum background. The bouquet keeps turning.
 4. **PLAY AGAIN** starts it from the envelope.
 
 ## Files
