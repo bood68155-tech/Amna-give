@@ -108,6 +108,9 @@ function sparkles(sh, n, spread, col) {
 }
 
 const PINK = hex("#ff8fd0"), HOT = hex("#ffe1f3"), MAG = hex("#ff2d95"), TEAL = hex("#3fe0c5");
+// Colours taken from the bouquet's code: lily white, lily pink, lily deep, paper pinks, rose cream.
+const LW = [255 / 255, 242 / 255, 248 / 255], LP = [250 / 255, 98 / 255, 168 / 255], LD = [214 / 255, 14 / 255, 100 / 255],
+  PL = [246 / 255, 164 / 255, 184 / 255], PD = [150 / 255, 62 / 255, 92 / 255], CR = [250 / 255, 230 / 255, 188 / 255];
 
 function placeView() {
   group.position.y = 0.3; group.updateMatrixWorld();
@@ -139,7 +142,7 @@ function nameShape() {
     g.fillStyle = "#fff"; g.strokeStyle = "#fff"; g.lineWidth = 16; g.lineJoin = "round";
     g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "340px 'Great Vibes', cursive"; g.strokeText("Amna", 600, 228); g.fillText("Amna", 600, 228);
-  }, W, 0, 0.5, MAG, PINK, 0.95);
+  }, W, 0, 0.5, LD, LP, 0.95);
   ORD = null;
   sparkles(sh, 500, 11, PINK);
   return sh;
@@ -154,7 +157,7 @@ function envelopeShape() {
     g.beginPath(); g.moveTo(158, 542); g.lineTo(214, 512); g.moveTo(742, 542); g.lineTo(686, 512); g.stroke();
     g.fillStyle = "#fff"; g.save(); g.translate(450, 300); g.scale(2.4, 2.4);
     g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -24, 0, -10); g.bezierCurveTo(12, -24, 26, -6, 0, 12); g.fill(); g.restore();
-  }, 8.6, 0, 0, 2, [MAG, PINK], 0.05, true);
+  }, 8.6, 0, 0, 2, [LP, PL], 0.05, 0.26);
   fromCanvas(sh, 900, 640, g => {
     g.fillStyle = "#fff"; g.font = "62px 'Press Start 2P', monospace"; g.textBaseline = "middle";
     // Letter by letter, with clear space between them.
@@ -164,9 +167,9 @@ function envelopeShape() {
       [...text].forEach((ch, i) => { g.fillText(ch, x, y); x += ws[i] + gap; });
     };
     spaced("FOR YOU", 414, 12); spaced("AMNA", 498, 22);
-  }, 8.6, 0, 0, 2, [PINK, HOT], 0.045, 0.5);
+  }, 8.6, 0, 0, 2, [PL, LW], 0.045, 0.36);
   // Faint paper inside the outline.
-  for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
+  for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, PD, 0.1, 0.05);
   sparkles(sh, 700, 11, PINK);
   return sh;
 }
@@ -266,9 +269,9 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   setB(shapes[name]);
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
-  U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "bouquet" || name === "name" || name === "nameOut" ? 1 : 0;
-  U.uBloom.value = 0; U.uDust.value = name === "bouquet" ? 1 : name === "name" ? 0.5 : 0; U.uCrumble.value = name === "bouquet" ? 1 : 0;
-  glowMat.uniforms.uTwinkle.value = name === "nameOut" ? 1 : 0;
+  U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "name" ? 1 : 0;
+  U.uBloom.value = 0; U.uDust.value = name === "bouquet" ? 0.3 : name === "name" ? 0.3 : 0; U.uCrumble.value = 0;
+  glowMat.uniforms.uTwinkle.value = name === "envelope" ? 1 : 0;
   stage = name;
 }
 let stage = "intro", playT0 = -1, timers = [];
@@ -371,10 +374,10 @@ function play() {
   openBtn.classList.add("gone");
   shapes.bouquet = bouquetShape();
   handedOff = false; loop.pause(); loop.currentTime = 0;
-  go("name", 4.0, 0, 0, 0.5);
-  later(6200, () => { if (shapes.bouquet) go("bouquet", 6.5, 0, 0, 0.3); });
-  later(6200 + 6500, playBouquet);
-  later(18500, () => again.classList.add("show"));
+  go("name", 3.6, 0, 0, 0.45);
+  later(5800, () => { if (shapes.bouquet) go("bouquet", 4.6, 0, 0, 0.5); });
+  later(5800 + 4600, playBouquet);
+  later(16000, () => again.classList.add("show"));
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
@@ -418,12 +421,20 @@ canvas.addEventListener("click", () => { if (stage === "envelope" && U.uT.value 
 again.addEventListener("click", reset);
 
 /* ---------- loop ---------- */
-let zFit = 14, bouquetT0 = -1, PX = 3, idle = false, cellX = 3, cellY = 3;
+let zFit = 14, bouquetT0 = -1, PX = 3, PXW = 2, idle = false, cellX = 3, cellY = 3;
 const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat });
+const GLYPHS = "bloom{}lily()";
+const atlasTex = (() => {
+  const cv = document.createElement("canvas"); cv.width = GLYPHS.length * 10; cv.height = 16;
+  const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = "#fff"; g.font = "bold 14px Consolas, 'Courier New', monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+  [...GLYPHS].forEach((ch, i) => g.fillText(ch, i * 10 + 5, 8.5));
+  const t = new THREE.CanvasTexture(cv); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; return t;
+})();
 const post = new THREE.ShaderMaterial({
-  uniforms: { tex: { value: rt.texture }, cells: { value: new THREE.Vector2(16, 16) }, px: { value: 3 } },
+  uniforms: { tex: { value: rt.texture }, cells: { value: new THREE.Vector2(16, 16) }, px: { value: 3 }, atlas: { value: atlasTex }, nChars: { value: GLYPHS.length } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-  fragmentShader: `uniform sampler2D tex; uniform vec2 cells; uniform float px; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tex, atlas; uniform vec2 cells; uniform float px, nChars; varying vec2 vUv;
     void main(){
       vec2 g = vUv * cells, cell = floor(g) + 0.5, f = fract(g);
       vec4 c = texture2D(tex, cell / cells);
@@ -436,10 +447,11 @@ const post = new THREE.ShaderMaterial({
         }
         c += b / 24.0 * 0.55;
       }
-      float e = max(1.0 / px, 0.13);
-      float hi = step(1.0 - e, f.y) + step(f.x, e);
-      float lo = step(f.y, e) + step(1.0 - e, f.x);
-      c.rgb *= 1.0 + step(2.5, px) * (0.16 * min(hi, 1.0) - 0.3 * min(lo, 1.0));
+      // Each tile carries a letter of the bouquet's code, as in the bouquet itself.
+      float row = cells.y - 1.0 - floor(g.y);
+      float idx = mod(floor(g.x) + 5.0 * row, nChars);
+      float ink = texture2D(atlas, vec2((idx + f.x) / nChars, f.y)).r;
+      c.rgb *= mix(1.0, (0.56 + 0.44 * ink) * 1.22, step(3.5, px));
       gl_FragColor = c;
     }`,
   depthTest: false, depthWrite: false, transparent: true
@@ -448,7 +460,8 @@ const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 
 postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
 function resize() {
   const w = innerWidth, h = innerHeight;
-  PX = w > h ? Math.max(3, Math.round(8 * Math.min(w / 1920, h / 1080))) : Math.max(3, Math.round(8 * Math.min(w / 720, h / 1280)));
+  const vs = w > h ? Math.min(w / 1920, h / 1080) : Math.min(w / 720, h / 1280);
+  PX = Math.max(3, Math.round(8 * vs)); PXW = Math.max(2, Math.round(5 * vs));
   renderer.setSize(w, h, false);
   cellNow = 0; setCells(curCell());
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -458,15 +471,15 @@ function resize() {
 // Pixel size in device pixels: chunky for the letter and the name, fading to sharp for the bouquet.
 let cellNow = 0;
 function curCell() {
-  const dev = PX * renderer.getPixelRatio();
-  return dev;
+  return PXW * renderer.getPixelRatio() * 1000 + PX * renderer.getPixelRatio();
 }
-function setCells(c) {
-  if (c === cellNow) return;
-  cellNow = c;
-  const W = Math.round(innerWidth * renderer.getPixelRatio()), H = Math.round(innerHeight * renderer.getPixelRatio());
-  const bw = Math.ceil(W / c), bh = Math.ceil(H / c);
-  rt.setSize(bw, bh); post.uniforms.cells.value.set(bw, bh); post.uniforms.px.value = c;
+function setCells(key) {
+  if (key === cellNow) return;
+  cellNow = key;
+  const dpr = renderer.getPixelRatio(), cw = PXW * dpr, ch = PX * dpr;
+  const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  const bw = Math.ceil(W / cw), bh = Math.ceil(H / ch);
+  rt.setSize(bw, bh); post.uniforms.cells.value.set(bw, bh); post.uniforms.px.value = ch;
   cellX = innerWidth / bw; cellY = innerHeight / bh;
   U.uPix.value = bh / (2 * Math.tan(THREE.MathUtils.degToRad(20)));
 }
@@ -490,7 +503,8 @@ function frameLoop() {
     const bt = now - bouquetT0;
     z = zFit * (camera.aspect > 1 ? 1.5 : 1.32); sway = 0.22 * Math.sin(bt * 0.3) * sstep(4, 8, bt);
   }
-  group.rotation.y = sway;
+  const turn = (stage === "envelope" || stage === "name" || stage === "intro") && playT0 >= 0 || stage === "envelope" ? 0.16 * Math.sin(now * 0.55) : 0;
+  group.rotation.y += (turn + sway - group.rotation.y) * Math.min(1, dt * 2.5);
   camera.position.set(0, look * 0.6, z); camera.lookAt(0, look, 0);
   setCells(curCell());
   if (stage === "envelope" || stage === "intro") {
