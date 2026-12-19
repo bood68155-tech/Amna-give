@@ -72,14 +72,18 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rand() 
 let ORD = null;
 function shape() { return { p: [], c: [], s: [], o: [] }; }
 function put(sh, x, y, z, col, a, s) { sh.p.push(x, y, z); sh.c.push(col[0], col[1], col[2], a); sh.s.push(s); sh.o.push(ORD ? ORD(y, x) : -1); }
-function pack(sh) {
-  const L = sh.s.length, idx = shuffle([...Array(L).keys()]);
+// With byX, particle i always sits at the same left-to-right fraction of every shape,
+// so a change of shape is a calm flow (left goes to left) rather than a scramble.
+function pack(sh, byX) {
+  const L = sh.s.length;
+  const idx = byX ? [...Array(L).keys()].sort((a, b) => sh.p[a * 3] - sh.p[b * 3]) : shuffle([...Array(L).keys()]);
   const P = new Float32Array(N * 3), C = new Float32Array(N * 4), S = new Float32Array(N), O = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    const j = idx[i % L];
+    const k = byX ? Math.floor(i * L / N) : i % L, j = idx[k];
+    const first = byX ? (i === 0 || Math.floor((i - 1) * L / N) !== k) : i < L;
     P[i * 3] = sh.p[j * 3]; P[i * 3 + 1] = sh.p[j * 3 + 1]; P[i * 3 + 2] = sh.p[j * 3 + 2];
     C[i * 4] = sh.c[j * 4]; C[i * 4 + 1] = sh.c[j * 4 + 1]; C[i * 4 + 2] = sh.c[j * 4 + 2];
-    C[i * 4 + 3] = i < L ? sh.c[j * 4 + 3] : 0;
+    C[i * 4 + 3] = first ? sh.c[j * 4 + 3] : 0;
     S[i] = sh.s[j]; O[i] = sh.o[j] >= 0 ? sh.o[j] : rand();
   }
   return { P, C, S, O };
@@ -95,7 +99,7 @@ function fromCanvas(sh, w, h, draw, worldW, cx, cy, step, cols, size, steady) {
     if (a > (steady ? 150 : 90)) {
       const jx = x + (steady ? step * 0.5 : rand() * step), jy = y + (steady ? step * 0.5 : rand() * step);
       const hot = rand() < (steady ? 0.08 : 0.22);
-      put(sh, cx + (jx - w / 2) * k, cy - (jy - h / 2) * k, (rand() - 0.5) * 0.12, hot ? cols[1] : cols[0], steady ? 0.42 + 0.1 * rand() : 0.55 + 0.45 * rand(), size * (hot ? 1.25 : 1));
+      put(sh, cx + (jx - w / 2) * k, cy - (jy - h / 2) * k, (rand() - 0.5) * 0.12, hot ? cols[1] : cols[0], steady ? (typeof steady === "number" ? steady : 0.42) + 0.1 * rand() : 0.55 + 0.45 * rand(), size * (hot ? 1.25 : 1));
     }
   }
 }
@@ -106,13 +110,13 @@ function sparkles(sh, n, spread, col) {
 const PINK = hex("#ff8fd0"), HOT = hex("#ffe1f3"), MAG = hex("#ff2d95"), TEAL = hex("#3fe0c5");
 
 function nameShape() {
-  const sh = shape(), W = Math.min(10, 0.8 * zFit * 0.728 * camera.aspect);
+  const sh = shape(), W = Math.min(11, 0.88 * zFit * 0.728 * camera.aspect);
   ORD = (y, x) => Math.min(1, Math.max(0, x / W + 0.5));
   fromCanvas(sh, 1200, 460, g => {
-    g.fillStyle = "#fff"; g.strokeStyle = "#fff"; g.lineWidth = 9; g.lineJoin = "round";
+    g.fillStyle = "#fff"; g.strokeStyle = "#fff"; g.lineWidth = 16; g.lineJoin = "round";
     g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = "320px 'Great Vibes', cursive"; g.strokeText("Amna", 600, 225); g.fillText("Amna", 600, 225);
-  }, W, 0, 0.5, 3, [MAG, PINK], 0.055, true);
+    g.font = "340px 'Great Vibes', cursive"; g.strokeText("Amna", 600, 228); g.fillText("Amna", 600, 228);
+  }, W, 0, 0.5, 2, [MAG, PINK], 0.055, 0.34);
   ORD = null;
   sparkles(sh, 500, 11, PINK);
   return sh;
@@ -127,8 +131,11 @@ function envelopeShape() {
     g.beginPath(); g.moveTo(158, 542); g.lineTo(262, 472); g.moveTo(742, 542); g.lineTo(638, 472); g.stroke();
     g.fillStyle = "#fff"; g.save(); g.translate(450, 350); g.scale(1.9, 1.9);
     g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -24, 0, -10); g.bezierCurveTo(12, -24, 26, -6, 0, 12); g.fill(); g.restore();
-    g.font = "46px 'Press Start 2P', monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("FOR YOU", 450, 442); g.fillText("AMNA", 450, 508);
   }, 8.6, 0, 0, 2, [MAG, PINK], 0.05, true);
+  fromCanvas(sh, 900, 640, g => {
+    g.fillStyle = "#fff"; g.font = "50px 'Press Start 2P', monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("FOR YOU", 450, 440); g.fillText("AMNA", 450, 510);
+  }, 8.6, 0, 0, 2, [PINK, HOT], 0.05, 0.62);
   // Faint paper inside the outline.
   for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
   sparkles(sh, 700, 11, PINK);
@@ -226,7 +233,7 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
   U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "bouquet" || name === "name" ? 1 : 0;
-  U.uBloom.value = name === "bouquet" ? 1 : 0;
+  U.uBloom.value = 0;
   glowMat.uniforms.uTwinkle.value = name === "bouquet" || name === "envelope" ? 0 : 1;
   stage = name;
 }
@@ -278,7 +285,7 @@ function bouquetShape() {
     put(sh, w.x, w.y, 0, [r / 255, gg / 255, b / 255], 0.85, cell * 1.2 / 1.25);
   }
   ORD = null;
-  return sh.s.length ? pack(sh) : null;
+  return sh.s.length ? pack(sh, true) : null;
 }
 // Once the particles have settled into the first frame, that same frame appears under
 // them, still; the particles melt into it, and only then does the bouquet start to turn.
@@ -306,10 +313,10 @@ function play() {
   openBtn.classList.add("gone");
   shapes.bouquet = bouquetShape();
   handedOff = false; loop.pause(); loop.currentTime = 0;
-  go("name", 3.2, 0, 0, 1.0);
-  later(5600, () => { if (shapes.bouquet) go("bouquet", 4.6, 0, 0, 1.0); });
-  later(5600 + 4600, playBouquet);
-  later(15500, () => again.classList.add("show"));
+  go("name", 3.4, 0, 0, 0.5);
+  later(5800, () => { if (shapes.bouquet) go("bouquet", 6.0, 0, 0, 0.45); });
+  later(5800 + 6000, playBouquet);
+  later(17500, () => again.classList.add("show"));
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
@@ -328,7 +335,7 @@ function bouquetPixels() {
     const w = toWorld(box.x + (x + 0.5) * step * box.s, box.y + (y + 0.5) * step * box.s);
     put(sh, w.x, w.y, (rand() - 0.5) * 0.3, [r / 255, gg / 255, b / 255], 0.92, cell / 1.25);
   }
-  return sh.s.length ? pack(sh) : null;
+  return sh.s.length ? pack(sh, true) : null;
 }
 // Put every particle exactly on a shape, with no morph.
 function snap(sh) {
@@ -445,8 +452,8 @@ const fontsReady = Promise.race([
   new Promise(r => setTimeout(r, 2500))
 ]);
 fontsReady.then(() => {
-  shapes.envelope = pack(envelopeShape());
-  shapes.name = pack(nameShape());
+  shapes.envelope = pack(envelopeShape(), true);
+  shapes.name = pack(nameShape(), true);
 
   // Start from a loose cloud that gathers into the envelope.
   const cloud = shape(); sparkles(cloud, 4000, 16, PINK);
