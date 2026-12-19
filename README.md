@@ -4,7 +4,7 @@ A small animated greeting page.
 
 1. A glowing pink pixel envelope marked **FOR YOU / AMNA** waits with an **OPEN** button.
 2. The envelope spins into a glowing swirl, and the swirl writes **Amna**.
-3. The name spins into a second swirl, the bouquet opens out of it into its first frame, and the bouquet video carries on from that frame: pink lilies and roses drawn in tiny code characters, on the same plum background, turning with a blue butterfly.
+3. The name spins into a blue particle butterfly that flaps its wings and flies to where the bouquet video's own butterfly starts; that butterfly then flies on, trailing the dust that builds the bouquet (pink lilies and roses drawn in tiny code characters, on the same plum background), which then turns in a loop.
 4. **PLAY AGAIN** crumbles the bouquet, as it looks at that moment, into particles that rebuild the envelope.
 
 ## Files

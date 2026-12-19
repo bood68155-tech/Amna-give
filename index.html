@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>For Amna</title>
-<meta name="claude:search" content="A pixel-art animated greeting card: a pink envelope marked For you, Amna opens into a swirl that writes the name Amna, which spins into a second swirl that opens into a bouquet of pink lilies and roses in pink paper, drawn in tiny code characters, builds on the same dark plum background with a blue morpho butterfly. Play again crumbles the bouquet back into the letter. Also called a particle love letter, a digital flower bouquet or an animated e-card.">
+<meta name="claude:search" content="A pixel-art animated greeting card: a pink envelope marked For you, Amna opens into a swirl that writes the name Amna; the name spins into a swirl that becomes a blue butterfly, which flies off and returns trailing the dust that builds a bouquet of pink lilies and roses in pink paper, drawn in tiny code characters, builds on the same dark plum background with a blue morpho butterfly. Play again crumbles the bouquet back into the letter. Also called a particle love letter, a digital flower bouquet or an animated e-card.">
 <meta name="description" content="A little letter for Amna. Open it.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://amna-give.vercel.app/">
@@ -47,6 +47,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;ima
 .again.show{opacity:1;pointer-events:auto}
 </style>
 <div id="bouquet" aria-label="A bouquet of pink lilies and roses with a blue butterfly">
+  <video id="bqIntro" muted playsinline preload="auto"></video>
   <video id="bqLoop" muted playsinline loop preload="auto"></video>
 </div>
 <canvas id="c" aria-label="Animated greeting for Amna"></canvas>
@@ -144,6 +145,22 @@ function nameShape() {
   sparkles(sh, 500, 11, PINK);
   return sh;
 }
+function butterflyShape() {
+  const sh = shape(), S = 1.25, cy = 0.4;
+  const ML = [120 / 255, 222 / 255, 1], MB = [26 / 255, 120 / 255, 246 / 255], ME = [22 / 255, 34 / 255, 84 / 255];
+  const lobe = (cx, cyl, rx, ry, n) => {
+    for (let k = 0; k < n; k++) {
+      const a = rand() * TAU, r = Math.sqrt(rand());
+      const x = cx + Math.cos(a) * rx * r, y = cyl + Math.sin(a) * ry * r;
+      let col = r > 0.88 ? ME : mix(ML, MB, Math.min(1, r * 1.15));
+      if (r > 0.76 && r < 0.86 && rand() < 0.22) col = [1, 1, 1];
+      for (const s of [1, -1]) put(sh, s * x * S, cy + y * S, 0, col, 0.6, 0.05);
+    }
+  };
+  lobe(0.55, 0.18, 0.5, 0.38, 520); lobe(0.42, -0.3, 0.34, 0.28, 300);
+  for (let k = 0; k < 90; k++) put(sh, (rand() - 0.5) * 0.06, cy + (rand() - 0.55) * 1.1, 0, [0.36, 0.27, 0.24], 0.8, 0.045);
+  return sh;
+}
 function ringShape(colA, colB) {
   const sh = shape();
   for (let i = 0; i < 16000; i++) {
@@ -168,14 +185,21 @@ function envelopeShape() {
     g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -24, 0, -10); g.bezierCurveTo(12, -24, 26, -6, 0, 12); g.fill(); g.restore();
   }, 8.6, 0, 0, 2, [MAG, PINK], 0.05, true);
   fromCanvas(sh, 900, 640, g => {
-    g.fillStyle = "#fff"; g.font = "62px 'Press Start 2P', monospace"; g.textBaseline = "middle";
-    // Letter by letter, with clear space between them.
-    const spaced = (text, y, gap) => {
-      const ws = [...text].map(ch => g.measureText(ch).width), total = ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1);
-      let x = 450 - total / 2;
-      [...text].forEach((ch, i) => { g.fillText(ch, x, y); x += ws[i] + gap; });
+    // The pixel font drawn at its own 8 px size, letter by letter with a gap, then
+    // scaled up without smoothing so every letter (the N too) is made of clean blocks.
+    const line = (text, gap) => {
+      const c = document.createElement("canvas"); c.width = text.length * (8 + gap); c.height = 10;
+      const t = c.getContext("2d"); t.fillStyle = "#fff"; t.font = "8px 'Press Start 2P', monospace"; t.textBaseline = "top";
+      [...text].forEach((ch, i) => t.fillText(ch, i * (8 + gap), 1));
+      const d = t.getImageData(0, 0, c.width, c.height);
+      for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 100 ? 255 : 0;
+      t.putImageData(d, 0, 0);
+      return { c, w: text.length * (8 + gap) - gap };
     };
-    spaced("FOR YOU", 414, 12); spaced("AMNA", 498, 22);
+    g.imageSmoothingEnabled = false;
+    const k = 8, a = line("FOR YOU", 1), b = line("AMNA", 2);
+    g.drawImage(a.c, Math.round(450 - a.w * k / 2), 414 - 5 * k, a.c.width * k, 10 * k);
+    g.drawImage(b.c, Math.round(450 - b.w * k / 2), 500 - 5 * k, b.c.width * k, 10 * k);
   }, 8.6, 0, 0, 2, [PINK, HOT], 0.045, 0.5);
   // Faint paper inside the outline.
   for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
@@ -211,10 +235,10 @@ geo.setAttribute("position", pB); geo.setAttribute("pA", pA); geo.setAttribute("
 geo.setAttribute("cA", cA); geo.setAttribute("cB", cB); geo.setAttribute("sA", sA); geo.setAttribute("sB", sB); geo.setAttribute("rnd", rn); geo.setAttribute("oB", oB);
 geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50);
 
-const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 } };
+const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 } };
 const VS = `
 attribute vec3 pA; attribute vec3 pB; attribute vec4 cA; attribute vec4 cB; attribute float sA; attribute float sB; attribute float rnd; attribute float oB;
-uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble;
+uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble, uFlap;
 varying vec4 vC;
 vec3 swirl(vec3 p, float s) {
   if (s <= 0.001) return p;
@@ -238,6 +262,7 @@ void main() {
   vec3 m = a + vec3(d.x * 1.3, -1.1 - 1.7 * rnd, d.z * 0.9);
   vec3 arc = (1.0 - k) * (1.0 - k) * a + 2.0 * k * (1.0 - k) * m + k * k * b;
   vec3 p = mix(straight, arc, uCrumble);
+  p.x *= mix(1.0, 0.22 + 0.78 * abs(sin(uTime * 9.0)), uFlap);
   vec4 c = mix(cA, cB, k);
   float dust = uDust * sin(3.14159 * k);
   c = vec4(mix(c.rgb, vec3(1.0, 0.94, 0.97), 0.55 * dust), max(c.a, 0.6 * dust * step(0.01, cB.a)));
@@ -279,18 +304,19 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
   U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "name" ? 1 : 0;
-  U.uBloom.value = 0; U.uDust.value = name === "bouquet" ? 0.6 : name === "name" ? 0.3 : 0; U.uCrumble.value = 0;
+  U.uBloom.value = 0; U.uDust.value = name === "butterfly" ? 0.5 : name === "name" ? 0.3 : 0; U.uCrumble.value = 0; U.uFlap.value = 0;
   glowMat.uniforms.uTwinkle.value = name === "envelope" || name === "ring" || name === "ring2" ? 1 : 0;
   stage = name;
 }
 let stage = "intro", playT0 = -1, timers = [];
-const loop = document.getElementById("bqLoop"), stageEl = document.getElementById("bouquet");
+const intro = document.getElementById("bqIntro"), loop = document.getElementById("bqLoop"), stageEl = document.getElementById("bouquet");
 // The bouquet: its opening plays once, then the 11 s turn loops without a seam.
 // The two cuts of the bouquet video: wide for computers, tall for phones.
 const CUTS = {
   wide: { w: 1920, h: 1080 },
   tall: { w: 720, h: 1280 }
 };
+const BFLY = { wide: [607, 701, 103], tall: [69, 782, 90] };
 const cutFor = () => innerWidth > innerHeight ? "wide" : "tall";
 let cut = null;
 function loadCut() {
@@ -298,6 +324,7 @@ function loadCut() {
   if (c === cut) return;
   cut = c;
   loop.src = "media/bouquet-" + c + "-loop.mp4"; loop.load();
+  intro.src = "media/bouquet-" + c + "-intro.mp4"; intro.load();
   if (!firstImg[c]) { firstImg[c] = new Image(); firstImg[c].src = "media/bouquet-" + c + "-first.png"; }
 }
 function videoBox() {
@@ -357,11 +384,17 @@ function whenFirstFrame(fn) {
   later(8000, go);
 }
 function playBouquet() {
-  if (handedOff || stage !== "bouquet") return;
+  if (handedOff || stage !== "butterfly") return;
   handedOff = true;
-  loop.pause();
-  whenFirstFrame(reveal);
+  intro.currentTime = 0;
+  // The video's butterfly starts exactly where ours has landed; swap them and let it fly.
+  stageEl.style.transition = "none"; intro.classList.add("on"); loop.classList.remove("on"); stageEl.classList.add("on");
+  intro.play().catch(() => {});
+  canvas.style.transition = "opacity .35s ease"; canvas.style.opacity = "0";
+  later(400, () => { stageEl.style.transition = ""; idle = true; renderer.setRenderTarget(null); renderer.clear(); bfly = null; });
 }
+intro.addEventListener("ended", () => { loop.currentTime = 0; loop.play().catch(() => {}); });
+loop.addEventListener("playing", () => { if (intro.classList.contains("on")) { loop.classList.add("on"); requestAnimationFrame(() => intro.classList.remove("on")); } });
 function reveal() {
   if (stage !== "bouquet") return;
   loop.classList.add("on");
@@ -373,7 +406,7 @@ function reveal() {
     loop.play().catch(() => {});
   });
 }
-function stopBouquet() { stageEl.style.transition = "none"; stageEl.classList.remove("on"); loop.pause(); requestAnimationFrame(() => { stageEl.style.transition = ""; }); }
+function stopBouquet() { stageEl.style.transition = "none"; stageEl.classList.remove("on"); loop.pause(); intro.pause(); requestAnimationFrame(() => { stageEl.style.transition = ""; }); }
 const openBtn = document.getElementById("open"), again = document.getElementById("again");
 function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
 
@@ -388,13 +421,23 @@ function play() {
   go("ring", 2.0, 1, 0, 2.0);
   later(2600, () => go("name", 2.8, 0, 0, 1.0));
   later(7000, () => go("ring2", 2.2, 1, 0, 1.4));
-  later(9800, () => { if (shapes.bouquet) go("bouquet", 3.8, 0, 0, 1.0); });
-  later(9800 + 3800, playBouquet);
-  later(19500, () => again.classList.add("show"));
+  later(9600, () => go("butterfly", 2.2, 0, 0, 1.0));
+  later(12600, flyAway);
+  later(12600 + 1800, playBouquet);
+  later(20000, () => again.classList.add("show"));
+}
+// The particle butterfly flies to where the bouquet's own butterfly begins, at its size.
+function flyAway() {
+  if (stage !== "butterfly") return;
+  const box = videoBox(), B = BFLY[cut];
+  const w = toWorld(box.x + B[0] * box.s, box.y + B[1] * box.s);
+  const a = toWorld(0, 0), b = toWorld(1, 0), perPx = b.x - a.x;
+  const s = Math.max(0.1, B[2] * box.s * perPx / 2.55);
+  bfly = { t0: now, dur: 1.8, x: w.x, y: w.y + 0.3 - 0.4 * s, s };
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
-  const v = loop;
+  const v = loop.classList.contains("on") ? loop : intro;
   if (!cut || v.readyState < 2) return null;
   const G = gridOver(v), cw = G.cols, ch = G.rows, d = G.d;
   if (!d) return null;
@@ -417,7 +460,8 @@ function snap(sh) {
 function reset() {
   timers.forEach(clearTimeout); timers = [];
   again.classList.remove("show");
-  bouquetT0 = -1; idle = false; handedOff = false;
+  bouquetT0 = -1; idle = false; handedOff = false; bfly = null;
+  group.position.set(0, 0.3, 0); group.scale.setScalar(1); group.updateMatrixWorld();
   canvas.style.transition = "none"; canvas.style.opacity = "1";
   const flowers = bouquetPixels();
   if (flowers) {
@@ -434,7 +478,7 @@ canvas.addEventListener("click", () => { if (stage === "envelope" && U.uT.value 
 again.addEventListener("click", reset);
 
 /* ---------- loop ---------- */
-let zFit = 14, bouquetT0 = -1, PX = 3, idle = false, cellX = 3, cellY = 3;
+let bfly = null, zFit = 14, bouquetT0 = -1, PX = 3, idle = false, cellX = 3, cellY = 3;
 const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat });
 const post = new THREE.ShaderMaterial({
   uniforms: { tex: { value: rt.texture }, cells: { value: new THREE.Vector2(16, 16) }, px: { value: 3 } },
@@ -509,6 +553,13 @@ function frameLoop() {
   group.rotation.y = sway;
   camera.position.set(0, look * 0.6, z); camera.lookAt(0, look, 0);
   setCells(curCell());
+  if (stage === "butterfly" && t >= 1) U.uFlap.value = Math.min(1, U.uFlap.value + dt * 2);
+  if (bfly) {
+    const u = sstep(0, 1, (now - bfly.t0) / bfly.dur);
+    group.position.x = bfly.x * u;
+    group.position.y = 0.3 + (bfly.y - 0.3) * u + Math.sin(Math.PI * u) * 0.9;
+    group.scale.setScalar(1 + (bfly.s - 1) * u);
+  } else if (!idle) { group.position.x = 0; group.position.y = 0.3; group.scale.setScalar(1); }
   if (stage === "envelope" || stage === "intro") {
     const v = new THREE.Vector3(0, -1.95, 0).applyMatrix4(group.matrixWorld).project(camera);
     openBtn.style.top = ((1 - v.y) / 2 * innerHeight + 46) + "px";
@@ -529,6 +580,7 @@ function buildLetter() {
   shapes.envelope = pack(envelopeShape(), true);
   shapes.ring = pack(ringShape(MAG, HOT));
   shapes.ring2 = pack(ringShape(MAG, hex("#fa62a8")));
+  shapes.butterfly = pack(butterflyShape(), true);
   shapes.name = pack(nameShape(), true);
 }
 // The name leaves: each particle drifts up and out as faint dust, left letters first.
