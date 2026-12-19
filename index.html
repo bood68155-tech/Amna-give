@@ -415,7 +415,7 @@ const CUTS = {
   wide: { w: 1920, h: 1080 },
   tall: { w: 720, h: 1280 }
 };
-const BFLY = { wide: [607, 701, 103], tall: [69, 782, 90] };
+const BFLY = { wide: [637, 787, 183], tall: [92, 862, 151] };
 const cutFor = () => innerWidth > innerHeight ? "wide" : "tall";
 let cut = null;
 function loadCut() {
@@ -523,7 +523,7 @@ function play() {
   later(5600, () => go("butterfly", 3.0, 0, 0, 0));
   later(9400, flyAway);
   later(9400 + 2600, playBouquet);
-  later(17800, () => again.classList.add("show"));
+  later(18400, () => again.classList.add("show"));
 }
 // The particle butterfly flies to where the bouquet's own butterfly begins, at its size.
 function flyAway() {
