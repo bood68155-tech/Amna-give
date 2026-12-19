@@ -170,20 +170,27 @@ function heartShape() {
   return sh;
 }
 function butterflyShape() {
-  const sh = shape(), S = 1.25, cy = 0.4;
+  // The same morpho as the bouquet video's butterfly (its wing outline, colours, dark rim
+  // and white edge spots), seen from above, so the two read as one butterfly.
+  const sh = shape(), half = 1.4, cy = 0.35;
   ORD = (y, x) => Math.min(1, Math.max(0, x / 2.6 + 0.5));
-  const ML = [120 / 255, 222 / 255, 1], MB = [26 / 255, 120 / 255, 246 / 255], ME = [22 / 255, 34 / 255, 84 / 255];
-  const lobe = (cx, cyl, rx, ry, n) => {
-    for (let k = 0; k < n; k++) {
-      const a = rand() * TAU, r = Math.sqrt(rand());
-      const x = cx + Math.cos(a) * rx * r, y = cyl + Math.sin(a) * ry * r;
-      let col = r > 0.88 ? ME : mix(ML, MB, Math.min(1, r * 1.15));
-      if (r > 0.76 && r < 0.86 && rand() < 0.22) col = [1, 1, 1];
-      for (const s of [1, -1]) put(sh, s * x * S, cy + y * S, 0, col, 0.6, 0.05);
-    }
-  };
-  lobe(0.55, 0.18, 0.5, 0.38, 520); lobe(0.42, -0.3, 0.34, 0.28, 300);
-  for (let k = 0; k < 90; k++) put(sh, (rand() - 0.5) * 0.06, cy + (rand() - 0.55) * 1.1, 0, [0.36, 0.27, 0.24], 0.8, 0.045);
+  const ML = [120 / 255, 222 / 255, 1], MB = [26 / 255, 120 / 255, 246 / 255], ME = [22 / 255, 34 / 255, 84 / 255], SPOT = [230 / 255, 240 / 255, 1];
+  const interp = (v, xs, ys) => { if (v <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (v <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (v - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
+  const step = 0.042;
+  for (let x = step / 2; x < 1.1; x += step) for (let z = -1.1; z < 1.1; z += step) {
+    const px = x + (rand() - 0.5) * step * 0.6, pz = z + (rand() - 0.5) * step * 0.6;
+    const r = Math.hypot(px, pz), a = Math.atan2(pz, px) * 180 / Math.PI;
+    const limit = Math.max(interp(a, [-12, 2, 22, 42, 58, 72], [0.40, 0.74, 0.96, 1.08, 0.80, 0.0]), interp(a, [-84, -70, -48, -28, -8, 6], [0.0, 0.55, 0.80, 0.80, 0.66, 0.0]));
+    if (r >= limit) continue;
+    const q = r / limit;
+    let col = mix(ML, MB, sstep(0.10, 0.62, q));
+    col = mix(col, ME, sstep(0.80, 0.88, q));
+    if (Math.sin(a * 0.42) > 0.75) col = mix(col, SPOT, sstep(0.90, 0.93, q));
+    for (const sgn of [1, -1]) put(sh, sgn * px * half, cy + pz * half, 0, col, 0.55, 0.05);
+  }
+  // Body and antennae.
+  for (let k = 0; k < 70; k++) { const t = rand(); put(sh, (rand() - 0.5) * 0.07 * (1 - Math.abs(t - 0.45)), cy + (-0.52 + t * 0.98) * half, 0, [0.36, 0.27, 0.24], 0.85, 0.045); }
+  for (const sgn of [1, -1]) for (let k = 0; k < 14; k++) { const t = k / 13; put(sh, sgn * t * 0.24 * half, cy + (0.44 + t * 0.36) * half, 0, [0.36, 0.27, 0.24], 0.7, 0.035); }
   ORD = null;
   return sh;
 }
@@ -347,7 +354,7 @@ vec3 pulse(vec3 p, float o) {
 }
 void main() {
   float delay = mix(rnd, clamp(min(oB, 1.0) + (rnd - 0.5) * 0.05, 0.0, 1.0), uOrd);
-  delay *= 1.0 - uRigid;
+  delay = mix(delay, step(0.88, rnd) * (rnd - 0.88) * 2.2, uRigid);
   float k = clamp(uT * (1.0 + 0.8 * uOrd) * 1.55 - delay * (0.55 + 0.9 * uOrd), 0.0, 1.0);
   k = k * k * (3.0 - 2.0 * k);
   vec3 a = swirl(pA, uSwA), b = swirl(pB, uSwB);
@@ -369,10 +376,12 @@ void main() {
   vec3 p = mix(mix(straight, arc, uCrumble), gather, uGather);
   p.y += uSway * 0.05 * sin(uTime * 2.2 - p.x * 0.9);
   p.xy = vec2(0.0, 0.55) + (p.xy - vec2(0.0, 0.55)) * (1.0 + uBeat);
-  float flapW = mix(1.0, 0.22 + 0.78 * abs(sin(uTime * 9.0)), uFlap);
+  float flapW = mix(1.0, 0.3 + 0.7 * abs(sin(uTime * 8.0)), uFlap);
   p.x = uFC.x + (p.x - uFC.x) * flapW;
   p.xy += uOff;
   vec4 c = mix(cA, cB, mix(k, smoothstep(0.55, 1.0, k), uRigid));
+  float trail = uRigid * step(0.88, rnd) * sin(3.14159 * k) * step(0.01, max(cA.a, cB.a));
+  c = vec4(mix(c.rgb, vec3(0.85, 0.95, 1.0), 0.7 * trail), max(c.a, 0.45 * trail));
   float dust = uDust * sin(3.14159 * k);
   c = vec4(mix(c.rgb, vec3(1.0, 0.94, 0.97), 0.55 * dust), max(c.a, 0.6 * dust * step(0.01, cB.a)));
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -719,7 +728,7 @@ function frameLoop() {
     const landDim = 1 + (Math.min(1, sc * sc * 2) - 1) * (1 - sstep(0.75, 1, kk));
     glowMat.uniforms.uOp.value *= landDim;
     U.uOff.value.set(0.7 * Math.sin(TAU * 1.25 * kk) * Math.sin(Math.PI * kk), 0.25 * Math.sin(Math.PI * kk));
-    if (kk >= 1 && !handedOff) playBouquet();
+    if (U.uT.value * 1.55 >= 1.16 && !handedOff) playBouquet();
   }
   if (stage === "butterfly" && t >= 1) U.uFlap.value = Math.min(1, U.uFlap.value + dt * 2);
   if (bfly) {
