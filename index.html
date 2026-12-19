@@ -92,8 +92,8 @@ function fromCanvas(sh, w, h, draw, worldW, cx, cy, step, cols, size, steady) {
   const d = g.getImageData(0, 0, w, h).data, k = worldW / w;
   for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) {
     const a = d[(y * w + x) * 4 + 3];
-    if (a > 90) {
-      const jx = x + rand() * step * (steady ? 0.3 : 1), jy = y + rand() * step * (steady ? 0.3 : 1);
+    if (a > (steady ? 150 : 90)) {
+      const jx = x + (steady ? step * 0.5 : rand() * step), jy = y + (steady ? step * 0.5 : rand() * step);
       const hot = rand() < (steady ? 0.08 : 0.22);
       put(sh, cx + (jx - w / 2) * k, cy - (jy - h / 2) * k, (rand() - 0.5) * 0.12, hot ? cols[1] : cols[0], steady ? 0.42 + 0.1 * rand() : 0.55 + 0.45 * rand(), size * (hot ? 1.25 : 1));
     }
@@ -127,7 +127,7 @@ function envelopeShape() {
     g.beginPath(); g.moveTo(158, 542); g.lineTo(262, 472); g.moveTo(742, 542); g.lineTo(638, 472); g.stroke();
     g.fillStyle = "#fff"; g.save(); g.translate(450, 350); g.scale(1.9, 1.9);
     g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -24, 0, -10); g.bezierCurveTo(12, -24, 26, -6, 0, 12); g.fill(); g.restore();
-    g.font = "40px 'Press Start 2P', monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("FOR YOU", 450, 446); g.fillText("AMNA", 450, 506);
+    g.font = "46px 'Press Start 2P', monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("FOR YOU", 450, 442); g.fillText("AMNA", 450, 508);
   }, 8.6, 0, 0, 2, [MAG, PINK], 0.05, true);
   // Faint paper inside the outline.
   for (let i = 0; i < 2600; i++) put(sh, (rand() - 0.5) * 5.6, (rand() - 0.5) * 3.7, (rand() - 0.5) * 0.05, MAG, 0.08, 0.05);
@@ -162,10 +162,10 @@ geo.setAttribute("position", pB); geo.setAttribute("pA", pA); geo.setAttribute("
 geo.setAttribute("cA", cA); geo.setAttribute("cB", cB); geo.setAttribute("sA", sA); geo.setAttribute("sB", sB); geo.setAttribute("rnd", rn); geo.setAttribute("oB", oB);
 geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50);
 
-const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 } };
+const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 } };
 const VS = `
 attribute vec3 pA; attribute vec3 pB; attribute vec4 cA; attribute vec4 cB; attribute float sA; attribute float sB; attribute float rnd; attribute float oB;
-uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd;
+uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom;
 varying vec4 vC;
 vec3 swirl(vec3 p, float s) {
   if (s <= 0.001) return p;
@@ -184,6 +184,7 @@ void main() {
   vec3 p = mix(swirl(pA, uSwA), swirl(pB, uSwB), k);
   float fly = sin(3.14159 * k);
   vec3 d = normalize(vec3(sin(rnd * 91.7), cos(rnd * 57.3), sin(rnd * 23.9)) + 1e-4);
+  d = normalize(mix(d, vec3(pB.x * 0.35, 0.25 + 0.5 * rnd, 0.8), uBloom));
   p += d * fly * uFly * (0.5 + rnd);
   p += 0.012 * vec3(sin(uTime * 1.7 + rnd * 60.0), cos(uTime * 1.3 + rnd * 80.0), 0.0);
   vec4 c = mix(cA, cB, k);
@@ -225,6 +226,8 @@ function go(name, dur, swirlTo = 0, solidTo = 0, flyAmt = 1.6) {
   U.uSwA.value = U.uSwB.value; U.uSwB.value = swirlTo;
   morph = { start: now, dur, solidA: morph.solidB, solidB: solidTo };
   U.uFly.value = flyAmt; U.uT.value = 0; U.uOrd.value = name === "bouquet" || name === "name" ? 1 : 0;
+  U.uBloom.value = name === "bouquet" ? 1 : 0;
+  glowMat.uniforms.uTwinkle.value = name === "bouquet" || name === "envelope" ? 0 : 1;
   stage = name;
 }
 let stage = "intro", playT0 = -1, timers = [];
@@ -277,21 +280,22 @@ function bouquetShape() {
   ORD = null;
   return sh.s.length ? pack(sh) : null;
 }
-// Once the particles have settled into the first frame, the video takes over from that
-// very frame and the particles fade into it.
+// Once the particles have settled into the first frame, that same frame appears under
+// them, still; the particles melt into it, and only then does the bouquet start to turn.
 let handedOff = false;
 function playBouquet() {
-  loop.classList.add("on"); loop.currentTime = 0;
-  loop.play().catch(() => { handOff(); });
-}
-function handOff() {
   if (handedOff || stage !== "bouquet") return;
   handedOff = true;
-  stageEl.classList.add("on");
-  canvas.style.transition = "opacity 1s ease"; canvas.style.opacity = "0";
-  later(1100, () => { idle = true; renderer.setRenderTarget(null); renderer.clear(); });
+  loop.pause(); loop.currentTime = 0;
+  loop.classList.add("on");
+  stageEl.style.transition = "opacity 1.1s ease"; stageEl.classList.add("on");
+  canvas.style.transition = "opacity 1.1s ease"; canvas.style.opacity = "0";
+  later(1150, () => {
+    stageEl.style.transition = "";
+    idle = true; renderer.setRenderTarget(null); renderer.clear();
+    loop.play().catch(() => {});
+  });
 }
-loop.addEventListener("playing", () => requestAnimationFrame(handOff));
 function stopBouquet() { stageEl.style.transition = "none"; stageEl.classList.remove("on"); loop.pause(); requestAnimationFrame(() => { stageEl.style.transition = ""; }); }
 const openBtn = document.getElementById("open"), again = document.getElementById("again");
 function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
@@ -304,7 +308,7 @@ function play() {
   handedOff = false; loop.pause(); loop.currentTime = 0;
   go("name", 3.2, 0, 0, 1.0);
   later(5600, () => { if (shapes.bouquet) go("bouquet", 4.6, 0, 0, 1.0); });
-  later(5600 + 4700, playBouquet);
+  later(5600 + 4600, playBouquet);
   later(15500, () => again.classList.add("show"));
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
@@ -427,7 +431,7 @@ function frameLoop() {
   setCells(curCell());
   if (stage === "envelope" || stage === "intro") {
     const v = new THREE.Vector3(0, -1.95, 0).applyMatrix4(group.matrixWorld).project(camera);
-    openBtn.style.top = ((1 - v.y) / 2 * innerHeight + 26) + "px";
+    openBtn.style.top = ((1 - v.y) / 2 * innerHeight + 46) + "px";
   }
   if (idle) { requestAnimationFrame(frameLoop); return; }
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
