@@ -51,6 +51,19 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;ima
 .again{position:fixed;right:18px;bottom:18px;font-size:8px;opacity:0;pointer-events:none;transition:opacity 1s steps(5)}
 .again:active{transform:translateY(2px)}
 .again.show{opacity:1;pointer-events:auto}
+/* A game-style dialog box under the bouquet, and a small sound toggle. */
+.say{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;width:min(92vw,560px);box-sizing:border-box;padding:14px 16px 16px;background:rgba(24,8,26,.86);color:#fff3fa;font:12px/1.75 "Press Start 2P",monospace;letter-spacing:.5px;box-shadow:-3px 0 0 0 #ff7cc0,3px 0 0 0 #ff7cc0,0 -3px 0 0 #ff7cc0,0 3px 0 0 #ff7cc0,-6px 0 0 0 #3a1240,6px 0 0 0 #3a1240,0 -6px 0 0 #3a1240,0 6px 0 0 #3a1240,0 0 24px 4px rgba(255,124,192,.28);opacity:0;pointer-events:none;transition:opacity .5s steps(5);image-rendering:pixelated}
+.say.show{opacity:1}
+.say .who{display:block;color:#ff9fd2;font-size:9px;margin-bottom:8px}
+.say .caret{display:inline-block;width:8px;height:8px;margin-left:6px;background:#ff9fd2;clip-path:polygon(0 0,100% 0,50% 100%);animation:caret 1s steps(2) infinite;vertical-align:middle;opacity:0}
+.say.done .caret{opacity:1}
+.say .ph{display:inline-block;width:14px;height:12px;margin-left:4px;vertical-align:-1px;background:#ff5fa8;clip-path:polygon(14% 0,43% 0,43% 17%,57% 17%,57% 0,86% 0,86% 8%,100% 8%,100% 50%,86% 50%,86% 67%,71% 67%,71% 83%,57% 83%,57% 100%,43% 100%,43% 83%,29% 83%,29% 67%,14% 67%,14% 50%,0 50%,0 8%,14% 8%)}
+@keyframes caret{50%{transform:translateY(2px)}}
+@media (max-width:480px){.say{font-size:10px;padding:12px 12px 14px}}
+.snd{position:fixed;top:calc(14px + env(safe-area-inset-top));right:16px;font-size:10px;min-height:30px;padding:8px 10px 7px;opacity:0;pointer-events:none;transition:opacity .6s steps(4)}
+.snd.show{opacity:1;pointer-events:auto}
+.snd.off{background:#c9a2c0}
+.snd:active{transform:translateY(2px)}
 </style>
 <div id="bouquet" aria-label="A bouquet of pink lilies and roses with a blue butterfly">
   <video id="bqIntro" muted playsinline preload="auto"></video>
@@ -60,6 +73,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;ima
 <canvas id="fx" aria-hidden="true"></canvas>
 <button class="btn open" id="open" type="button">OPEN</button>
 <button class="btn again" id="again" type="button">PLAY AGAIN</button>
+<button class="btn snd" id="snd" type="button" aria-label="Sound on or off">&#9835; ON</button>
+<div class="say" id="say" role="status" aria-live="polite"><span class="who">FOR AMNA</span><span class="txt"></span><span class="caret"></span></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -834,6 +849,99 @@ fontsReady.then(() => {
 }
 </script>
 <script>
+/* An original, gentle 8-bit tune played live with Web Audio (no recording, nothing to
+   download): a soft square-wave melody over triangle arpeggios and bass, C - Am - F - G.
+   It starts with the OPEN tap and can be switched off. Also the closing dialog line. */
+(() => {
+  const openBtn = document.getElementById("open"), again = document.getElementById("again");
+  const snd = document.getElementById("snd"), say = document.getElementById("say"), txt = say.querySelector(".txt");
+  const loop = document.getElementById("bqLoop");
+  const LINE = "This is for the sweetest and most beautiful girl in the world.";
+  let ac = null, master = null, on = true, next = 0, step = 0, timer = 0, typing = 0;
+  try { on = localStorage.getItem("amna-sound") !== "off"; } catch (e) {}
+  const N = n => 440 * Math.pow(2, (n - 69) / 12);
+  const M = { C4: 60, D4: 62, E4: 64, F4: 65, G4: 67, A4: 69, B4: 71, C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81, B5: 83, C6: 84, D6: 86, E6: 88, C3: 48, F2: 41, G2: 43, A2: 45 };
+  // Eighth notes, eight per bar; null is a rest.
+  const MEL = [
+    "E5", null, "G5", null, "C6", null, "B5", "G5",   "A5", null, null, "G5", "E5", null, "G5", null,
+    "F5", null, "A5", null, "C6", null, "D6", "C6",   "B5", null, null, "A5", "G5", null, null, null,
+    "E5", null, "G5", null, "C6", null, "E6", "D6",   "C6", null, null, "A5", "E5", null, "A5", null,
+    "F5", "A5", "C6", "A5", "D6", null, "C6", null,   "B5", null, "D6", null, "C6", null, null, null];
+  const CH = [["C4", "E4", "G4", "C3"], ["A4", "C5", "E5", "A2"], ["F4", "A4", "C5", "F2"], ["G4", "B4", "D5", "G2"]];
+  const BEAT = 60 / 84, E8 = BEAT / 2;
+  let duty = null;
+  function voice(type, freq, t, len, vol) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    if (type === "duty") o.setPeriodicWave(duty); else o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.05);
+  }
+  function schedule() {
+    while (next < ac.currentTime + 0.25) {
+      const i = step % MEL.length, bar = Math.floor(i / 8) % 4, ch = CH[bar];
+      if (MEL[i]) voice("duty", N(M[MEL[i]]), next, E8 * 1.8, 0.07);
+      // Arpeggio in sixteenths, quiet, on the chord of the bar.
+      voice("triangle", N(M[ch[(step * 2) % 3]]), next, E8 * 0.5, 0.05);
+      voice("triangle", N(M[ch[(step * 2 + 1) % 3]]), next + E8 / 2, E8 * 0.5, 0.04);
+      if (i % 4 === 0) voice("triangle", N(M[ch[3]]), next, BEAT * 1.6, 0.11);
+      next += E8; step++;
+    }
+  }
+  function start() {
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ac = new AC();
+      master = ac.createGain(); master.gain.value = 0;
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600;
+      master.connect(lp); lp.connect(ac.destination);
+      // A thin 25% pulse, the classic soft 8-bit lead.
+      const n = 32, re = new Float32Array(n), im = new Float32Array(n);
+      for (let k = 1; k < n; k++) im[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * 0.25);
+      duty = ac.createPeriodicWave(re, im);
+    }
+    if (ac.state === "suspended") ac.resume();
+    if (!timer) { next = ac.currentTime + 0.1; step = 0; timer = setInterval(schedule, 60); schedule(); }
+    master.gain.cancelScheduledValues(ac.currentTime);
+    master.gain.setTargetAtTime(on ? 0.9 : 0, ac.currentTime, 0.6);
+  }
+  function blip() {
+    if (!ac || !on) return;
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = "square"; o.frequency.value = 1320;
+    g.gain.setValueAtTime(0.025, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.04);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.05);
+  }
+  function label() { snd.innerHTML = on ? "&#9835; ON" : "&#9835; OFF"; snd.classList.toggle("off", !on); }
+  label();
+  openBtn.addEventListener("click", () => { start(); setTimeout(() => snd.classList.add("show"), 800); });
+  snd.addEventListener("click", () => {
+    on = !on; label();
+    try { localStorage.setItem("amna-sound", on ? "on" : "off"); } catch (e) {}
+    if (ac) { if (ac.state === "suspended") ac.resume(); master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(on ? 0.9 : 0, ac.currentTime, 0.25); }
+  });
+  // The closing line, typed out like a game's dialog box once the bouquet is whole.
+  function speak() {
+    clearInterval(typing); txt.textContent = ""; say.classList.remove("done"); say.classList.add("show");
+    let i = 0;
+    typing = setInterval(() => {
+      txt.textContent = LINE.slice(0, ++i);
+      if (LINE[i - 1] !== " ") blip();
+      if (i >= LINE.length) {
+        clearInterval(typing);
+        const h = document.createElement("span"); h.className = "ph"; txt.appendChild(h);
+        say.classList.add("done");
+      }
+    }, 45);
+  }
+  let spoke = false;
+  loop.addEventListener("playing", () => { if (!spoke && loop._wanted) { spoke = true; setTimeout(speak, 900); } });
+  again.addEventListener("click", () => { spoke = false; clearInterval(typing); say.classList.remove("show", "done"); });
+  document.addEventListener("visibilitychange", () => { if (!ac) return; if (document.hidden) ac.suspend(); else if (on) ac.resume(); });
+})();
+</script>
+<script>
 /* Little extras over the scene, drawn on the same pixel grid: twinkling stars all around,
    a burst of pixel hearts when the letter opens, and petals and hearts drifting up past the
    bouquet. Light on purpose: a small canvas, a few dozen sprites, 30 frames a second. */
@@ -864,6 +972,15 @@ fontsReady.then(() => {
     }
   }
   openBtn.addEventListener("click", burst);
+  // Wherever she taps (not on a button), a few little hearts pop out.
+  addEventListener("pointerdown", e => {
+    if (e.target.closest && e.target.closest("button")) return;
+    const px = innerWidth / W, x = e.clientX / px, y = e.clientY / (innerHeight / H);
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 8 + Math.random() * 10;
+      bits.push({ x: x - 3, y: y - 3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 1.1 + Math.random() * 0.6, rows: Math.random() < 0.6 ? SMALL : HEART, c: ["#ff7cc0", "#ffb3dd", "#ff5fa8"][i % 3], g: 6 });
+    }
+  });
   function drift(dt) {
     // While the bouquet is up: now and then a petal or a little heart floats up past it.
     if (!stage.classList.contains("on") || bits.length > 26 || Math.random() > dt * 2.2) return;
