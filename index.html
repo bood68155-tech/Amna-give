@@ -33,7 +33,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;ima
 <style>
 #bouquet{position:fixed;left:0;right:0;top:0;height:100vh;display:flex;justify-content:center;opacity:0;transition:opacity 1.2s ease;pointer-events:none;mix-blend-mode:lighten}
 #bouquet.on{opacity:1}
-/* Phones: the page's own background is baked into the video, so no blending is needed
+/* The page's own background is baked into the videos, so no blending is needed
    (blending a playing video is slow on phones) and the video can fill the screen. */
 #bouquet.baked{mix-blend-mode:normal}
 #bouquet.baked video{object-fit:cover}
@@ -178,7 +178,7 @@ const GLYPHS = {
   Y: ["XX...XX", "XX...XX", ".XX.XX.", "..XXX..", "..XXX..", "..XXX..", "..XXX.."],
   U: ["XX...XX", "XX...XX", "XX...XX", "XX...XX", "XX...XX", "XX...XX", ".XXXXX."],
   A: ["..XXX..", ".XX.XX.", "XX...XX", "XX...XX", "XXXXXXX", "XX...XX", "XX...XX"],
-  M: ["XX...XX", "XXX.XXX", "XX.X.XX", "XX.X.XX", "XX...XX", "XX...XX", "XX...XX"],
+  M: ["XX...XX", "XXX.XXX", "XXXXXXX", "XX.X.XX", "XX.X.XX", "XX...XX", "XX...XX"],
   N: ["XX...XX", "XXX..XX", "XXXX.XX", "XX.XXXX", "XX..XXX", "XX...XX", "XX...XX"]
 };
 function drawGlyph(t, ch, x0, y0) {
@@ -248,12 +248,12 @@ function envelopeShape() {
       return { c, w: text.length * (8 + gap) - gap };
     };
     g.imageSmoothingEnabled = false;
-    const k = 8, a = line("FOR YOU", 1), b = line("AMNA", 2);
+    const k = 8, a = line("FOR YOU", 1), b = line("AMNA", 3);
     // Each letter's number in the hop wave: 2 + index (the shader reads anything ≥ 1.5 as a letter).
     const wk = 8.6 / 900, ax = 450 - a.w * k / 2, bx = 450 - b.w * k / 2;
     ORD = (y, x) => {
       const cx = x / wk + 450, cy = 320 - y / wk;
-      return cy < 457 ? 2 + Math.max(0, Math.floor((cx - ax) / (9 * k))) : 9 + Math.max(0, Math.floor((cx - bx) / (10 * k)));
+      return cy < 457 ? 2 + Math.max(0, Math.floor((cx - ax) / (9 * k))) : 9 + Math.max(0, Math.floor((cx - bx) / (11 * k)));
     };
     g.drawImage(a.c, Math.round(450 - a.w * k / 2), 414 - 5 * k, a.c.width * k, 10 * k);
     g.drawImage(b.c, Math.round(450 - b.w * k / 2), 500 - 5 * k, b.c.width * k, 10 * k);
@@ -286,7 +286,7 @@ function envelopeShape() {
       [...text].forEach((ch, i) => drawGlyph(t, ch, i * (8 + gap), 1));
       return { d: t.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, tw: text.length * (8 + gap) - gap };
     };
-    for (const [text, gap, cyc] of [["FOR YOU", 1, 414], ["AMNA", 2, 500]]) {
+    for (const [text, gap, cyc] of [["FOR YOU", 1, 414], ["AMNA", 3, 500]]) {
       const L = line(text, gap), x0 = Math.round(450 / 8 - L.tw / 2), y0 = Math.round(cyc / 8 - 5);
       for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++)
         if (L.d[(y * L.w + x) * 4 + 3] > 100) dot(x0 + x + 1, y0 + y + 1, VIO, 0.85);
@@ -456,12 +456,18 @@ const BFLY = { wide: [637, 787, 183], tall: [135, 824, 131] };
 const cutFor = () => innerWidth > innerHeight ? "wide" : "tall";
 let cut = null;
 // If a video hasn't finished downloading yet, stream it instead.
-function streamNow(v) { if (!v._blob && !v._streaming && v._url) { v._streaming = true; v.src = v._url; v.load(); } }
+function prime(v) {
+  v.addEventListener("loadeddata", () => {
+    if (handedOff || !v.paused) return;
+    const p = v.play(); if (p) p.then(() => { if (!v._wanted) { v.pause(); v.currentTime = 0; } }).catch(() => {});
+  }, { once: true });
+}
+function streamNow(v) { if (!v._blob && !v._streaming && v._url) { v._streaming = true; prime(v); v.src = v._url; v.load(); } }
 function loadCut() {
   const c = cutFor();
   if (c === cut) return;
   cut = c;
-  stageEl.classList.toggle("baked", c === "tall");
+  stageEl.classList.add("baked");
   // Download both videos whole while the letter is on screen, so nothing has to buffer
   // (and stall) when the bouquet starts; fall back to streaming if that isn't possible.
   for (const [v, name] of [[intro, "intro"], [loop, "loop"]]) {
@@ -472,16 +478,16 @@ function loadCut() {
       if (cut !== c) return;
       fetch(url).then(r => r.ok ? r.blob() : null).then(b => {
         if (!b || cut !== c || v._streaming) return;
-        v._blob = true; v.src = URL.createObjectURL(b); v.load();
+        v._blob = true; prime(v); v.src = URL.createObjectURL(b); v.load();
       }).catch(() => { if (cut === c) streamNow(v); });
     }, name === "intro" ? 1200 : 2600);
   }
   if (!firstImg[c]) { firstImg[c] = new Image(); firstImg[c].src = "media/bouquet-" + c + "-first.png"; }
-  if (!introImg[c]) { introImg[c] = new Image(); introImg[c].src = "media/bouquet-" + c + "-intro-first.png"; }
+  if (!introImg[c]) { introImg[c] = new Image(); introImg[c].onload = () => { if (cut === c) prepLanding(); }; introImg[c].src = "media/bouquet-" + c + "-intro-first.png"; }
 }
 function videoBox() {
   const C = CUTS[cut], r = stageEl.getBoundingClientRect();
-  const s = (cut === "tall" ? Math.max : Math.min)(r.width / C.w, r.height / C.h);
+  const s = Math.max(r.width / C.w, r.height / C.h);
   return { s, x: r.left + (r.width - C.w * s) / 2, y: r.top + (r.height - C.h * s) / 2, C };
 }
 // A point on the screen, carried back onto the plane the particles live in.
@@ -568,11 +574,12 @@ function playBouquet() {
   // melt the particles away, and let the video's butterfly fly on.
   stageEl.style.transition = "none"; intro.classList.add("on"); loop.classList.remove("on"); stageEl.classList.add("on");
   canvas.style.transition = "opacity .35s ease"; canvas.style.opacity = "0";
+  intro._wanted = true;
   later(120, () => intro.play().catch(() => {}));
   later(400, () => { stageEl.style.transition = ""; idle = true; renderer.setRenderTarget(null); renderer.clear(); bfly = null; });
 }
-intro.addEventListener("ended", () => { loop.currentTime = 0; loop.play().catch(() => {}); });
-loop.addEventListener("playing", () => { if (intro.classList.contains("on")) { loop.classList.add("on"); requestAnimationFrame(() => intro.classList.remove("on")); } });
+intro.addEventListener("ended", () => { loop._wanted = true; loop.currentTime = 0; loop.play().catch(() => {}); });
+loop.addEventListener("playing", () => { if (loop._wanted && intro.classList.contains("on")) { loop.classList.add("on"); requestAnimationFrame(() => intro.classList.remove("on")); } });
 function reveal() {
   if (stage !== "bouquet") return;
   loop.classList.add("on");
@@ -584,7 +591,7 @@ function reveal() {
     loop.play().catch(() => {});
   });
 }
-function stopBouquet() { stageEl.style.transition = "none"; stageEl.classList.remove("on"); loop.pause(); intro.pause(); requestAnimationFrame(() => { stageEl.style.transition = ""; }); }
+function stopBouquet() { intro._wanted = loop._wanted = false; stageEl.style.transition = "none"; stageEl.classList.remove("on"); loop.pause(); intro.pause(); requestAnimationFrame(() => { stageEl.style.transition = ""; }); }
 const openBtn = document.getElementById("open"), again = document.getElementById("again");
 function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
 
@@ -594,7 +601,7 @@ function play() {
   openBtn.classList.add("gone");
   handedOff = false; loop.pause(); loop.currentTime = 0; intro.pause(); intro.currentTime = 0;
   setTimeout(() => { if (!intro._blob) streamNow(intro); if (!loop._blob) streamNow(loop); }, 3000);
-  for (const v of [intro, loop]) { if (!v.getAttribute("src")) continue; const p = v.play(); if (p) p.then(() => { if (!handedOff) { v.pause(); v.currentTime = 0; } }).catch(() => {}); }
+  for (const v of [intro, loop]) { if (!v.getAttribute("src")) continue; const p = v.play(); if (p) p.then(() => { if (!v._wanted) { v.pause(); v.currentTime = 0; } }).catch(() => {}); }
   // 1. the letter flows, left to right, into the name Amna, which sways gently
   // 2. letter by letter, Amna drifts off as sparkling dust that curls in and settles
   //    into a blue butterfly  3. the butterfly flaps, then flies to the bouquet video,
@@ -604,7 +611,7 @@ function play() {
     // The name's dust gathers into the bouquet video's own butterfly, which hovers right
     // where the name was; once it is whole the video takes over: the same butterfly flaps,
     // flies down, and builds the flowers.
-    const L = landingShape();
+    const L = landingReady || landingShape();
     if (L) { shapes.hover = L; go("hover", 3.2, 0, 0, 0); return; }
     go("butterfly", 3.0, 0, 0, 0);
   });
@@ -629,7 +636,7 @@ function flyAway() {
 }
 // The bouquet on screen, read pixel by pixel from the playing video and turned into particles.
 function bouquetPixels() {
-  const v = loop.classList.contains("on") ? loop : intro, floor = cut === "tall" ? 46 : 24;
+  const v = loop.classList.contains("on") ? loop : intro, floor = 46;
   if (!cut || v.readyState < 2) return null;
   const G = gridOver(v), cw = G.cols, ch = G.rows, d = G.d;
   if (!d) return null;
@@ -794,8 +801,11 @@ const fontsReady = Promise.race([
   Promise.all([document.fonts.load("300px 'Great Vibes'"), document.fonts.load("40px 'Press Start 2P'")]),
   new Promise(r => setTimeout(r, 2500))
 ]);
+let landingReady = null;
+function prepLanding() { try { landingReady = landingShape(); } catch (e) { landingReady = null; } }
 function buildLetter() {
   placeView();
+  landingReady = null; setTimeout(prepLanding, 0);
   shapes.envelope = pack(envelopeShape(), true);
   shapes.butterfly = pack(butterflyShape(), true);
   shapes.name = pack(nameShape(), true);
