@@ -39,6 +39,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;ima
 #bouquet.baked video{object-fit:cover}
 #bouquet video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
 #bouquet video.on{opacity:1}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges}
 .btn{z-index:3;position:relative;font:9px/1 "Press Start 2P",monospace;color:#2a0a1c;background:#ff9fd2;border:0;border-radius:0;padding:10px 14px 9px;min-height:32px;cursor:pointer;box-shadow:-3px 0 0 0 #ffe1f3,3px 0 0 0 #ffe1f3,0 -3px 0 0 #ffe1f3,0 3px 0 0 #ffe1f3,inset 0 -3px 0 0 #e0559c,inset 0 3px 0 0 #ffd0ea;image-rendering:pixelated}
 .btn:hover{background:#ffb4dc}
 .btn:active{transform:translate(-50%,2px)}
@@ -55,6 +56,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;ima
   <video id="bqLoop" muted playsinline loop preload="auto"></video>
 </div>
 <canvas id="c" aria-label="Animated greeting for Amna"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
 <button class="btn open" id="open" type="button">OPEN</button>
 <button class="btn again" id="again" type="button">PLAY AGAIN</button>
 
@@ -819,6 +821,67 @@ fontsReady.then(() => {
   requestAnimationFrame(frameLoop);
 });
 }
+</script>
+<script>
+/* Little extras over the scene, drawn on the same pixel grid: twinkling stars all around,
+   a burst of pixel hearts when the letter opens, and petals and hearts drifting up past the
+   bouquet. Light on purpose: a small canvas, a few dozen sprites, 30 frames a second. */
+(() => {
+  const cv = document.getElementById("fx"), g = cv.getContext("2d");
+  const stage = document.getElementById("bouquet"), openBtn = document.getElementById("open");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const COLS = ["#ffd36b", "#7fe6ff", "#c9a2ff", "#ff9fd2"];
+  const HEART = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
+  const SMALL = [".X.X.", "XXXXX", ".XXX.", "..X.."];
+  let W = 0, H = 0, stars = [], bits = [], last = 0;
+  function size() {
+    const w = innerWidth, h = innerHeight;
+    let px = w > h ? Math.max(3, Math.round(8 * Math.min(w / 1920, h / 1080))) : Math.max(3, Math.round(8 * Math.min(w / 720, h / 1280)));
+    if (w <= h && w < 560) px = 3;
+    W = cv.width = Math.ceil(w / px); H = cv.height = Math.ceil(h / px);
+    const n = Math.round(W * H / 900);
+    stars = Array.from({ length: n }, () => ({ x: Math.random() * W | 0, y: Math.random() * H | 0, c: COLS[Math.random() * 4 | 0], p: Math.random() * 6.28, s: 0.6 + Math.random() * 1.6, big: Math.random() < 0.25 }));
+  }
+  function sprite(rows, x, y, col, a) {
+    g.globalAlpha = a; g.fillStyle = col;
+    rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === "X") g.fillRect((x | 0) + i, (y | 0) + j, 1, 1); });
+  }
+  function burst() {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * 6.28, v = 6 + Math.random() * 14;
+      bits.push({ x: W / 2, y: H * 0.47, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 8, life: 0, max: 1.4 + Math.random(), rows: Math.random() < 0.5 ? HEART : SMALL, c: Math.random() < 0.6 ? "#ff7cc0" : "#ffb3dd", g: 10 });
+    }
+  }
+  openBtn.addEventListener("click", burst);
+  function drift(dt) {
+    // While the bouquet is up: now and then a petal or a little heart floats up past it.
+    if (!stage.classList.contains("on") || bits.length > 26 || Math.random() > dt * 2.2) return;
+    const heart = Math.random() < 0.35;
+    bits.push({ x: Math.random() * W, y: H + 6, vx: (Math.random() - 0.5) * 3, vy: -(4 + Math.random() * 5), life: 0, max: 9, rows: heart ? SMALL : (Math.random() < 0.5 ? ["XX", "XX"] : [".X", "XX", "X."]), c: heart ? "#ff7cc0" : (Math.random() < 0.5 ? "#ffb3dd" : "#ff8cc6"), g: 0, sway: Math.random() * 6.28 });
+  }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (t - last < 33) return;
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    g.clearRect(0, 0, W, H);
+    const sec = t / 1000;
+    for (const s of stars) {
+      const tw = 0.5 + 0.5 * Math.sin(sec * s.s + s.p), a = calm ? 0.35 : 0.12 + 0.5 * tw * tw;
+      g.globalAlpha = a; g.fillStyle = s.c; g.fillRect(s.x, s.y, 1, 1);
+      if (s.big && tw > 0.7) { g.globalAlpha = a * 0.55; g.fillRect(s.x - 1, s.y, 1, 1); g.fillRect(s.x + 1, s.y, 1, 1); g.fillRect(s.x, s.y - 1, 1, 1); g.fillRect(s.x, s.y + 1, 1, 1); }
+    }
+    if (!calm) drift(dt);
+    bits = bits.filter(b => (b.life += dt) < b.max && b.y > -10);
+    for (const b of bits) {
+      b.vy += b.g * dt; b.x += (b.vx + (b.sway !== undefined ? Math.sin(sec * 1.3 + b.sway) * 3 : 0)) * dt; b.y += b.vy * dt;
+      const a = Math.min(1, b.life * 3) * Math.min(1, (b.max - b.life) * 1.2) * 0.85;
+      sprite(b.rows, b.x, b.y, b.c, a);
+    }
+    g.globalAlpha = 1;
+  }
+  addEventListener("resize", size);
+  size(); requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>
