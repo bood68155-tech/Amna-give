@@ -327,7 +327,10 @@ function frame(c, n) {
 /* ---------- three.js ---------- */
 const canvas = document.getElementById("c");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const COARSE = matchMedia("(pointer: coarse)").matches;
+// Phones: one device pixel per CSS pixel. The picture is made of big pixel blocks anyway,
+// and this makes every frame about four times cheaper for the phone to draw.
+renderer.setPixelRatio(COARSE ? 1 : Math.min(2, window.devicePixelRatio || 1));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
 const group = new THREE.Group(); scene.add(group);
@@ -621,11 +624,12 @@ function play() {
   openBtn.classList.add("gone");
   handedOff = false; loop.pause(); loop.currentTime = 0; intro.pause(); intro.currentTime = 0;
   setTimeout(() => { if (!intro._blob) streamNow(intro); if (!loop._blob) streamNow(loop); }, 3000);
-  for (const v of [intro, loop]) { if (!v.getAttribute("src")) continue; const p = v.play(); if (p) p.then(() => { if (!v._wanted) { v.pause(); v.currentTime = 0; } }).catch(() => {}); }
+
   // 1. the letter flows, left to right, into the name Amna, which sways gently
   // 2. letter by letter, Amna drifts off as sparkling dust that curls in and settles
   //    into a blue butterfly  3. the butterfly flaps, then flies to the bouquet video,
   //    whose butterfly builds the flowers
+  if (!shapes.name) { fontsIn = true; shapes.name = pack(nameShape(), true); }
   go("name", 3.0, 0, 0, 1.3);
   later(5600, () => {
     // The name's dust gathers into the bouquet video's own butterfly, which hovers right
@@ -769,6 +773,7 @@ function frameLoop() {
   U.uT.value = t;
   const solid = morph.solidA + (morph.solidB - morph.solidA) * sstep(0.25, 0.85, t);
   solidMat.uniforms.uOp.value = solid; glowMat.uniforms.uOp.value = 1 - solid;
+  solidPts.visible = solid > 0.002; glowPts.visible = solid < 0.998;
 
   // Camera: a calm view, and in the bouquet a slow sway with a zoom into the flowers and back.
   let z = zFit, look = 0.3, sway = 0;
@@ -830,12 +835,13 @@ const fontsReady = Promise.race([
 ]);
 let landingReady = null;
 function prepLanding() { try { landingReady = landingShape(); } catch (e) { landingReady = null; } }
+let fontsIn = false;
 function buildLetter() {
   placeView();
   landingReady = null; setTimeout(prepLanding, 0);
   shapes.envelope = pack(envelopeShape(), true);
   shapes.butterfly = pack(butterflyShape(), true);
-  shapes.name = pack(nameShape(), true);
+  if (fontsIn) shapes.name = pack(nameShape(), true);
 }
 // The name leaves: each particle drifts up and out as faint dust, left letters first.
 function fadeAway(s) {
@@ -846,8 +852,11 @@ function fadeAway(s) {
   }
   return { P, C, S: s.S.slice(), O: s.O.slice() };
 }
-fontsReady.then(() => {
+// The letter is drawn pixel by pixel, so it can start right away; only the name waits
+// for its handwriting font (built quietly a moment later, well before OPEN is tapped).
+(() => {
   buildLetter();
+  fontsReady.then(() => { fontsIn = true; setTimeout(() => { if (!shapes.name) shapes.name = pack(nameShape(), true); }, 400); });
 
   // Start from a loose cloud that gathers into the envelope.
   const cloud = shape(); sparkles(cloud, 4000, 16, PINK);
@@ -855,7 +864,7 @@ fontsReady.then(() => {
   pB.array.set(c0.P); cB.array.set(c0.C); sB.array.set(c0.S);
   go("envelope", 2.6, 0, 0, 1.2);
   requestAnimationFrame(frameLoop);
-});
+})();
 }
 </script>
 <script>
