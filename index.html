@@ -478,18 +478,16 @@ function loadCut() {
   stageEl.classList.add("baked");
   // Download both videos whole while the letter is on screen, so nothing has to buffer
   // (and stall) when the bouquet starts; fall back to streaming if that isn't possible.
+  // One at a time, the opening first: on a slow connection the first video arrives as early
+  // as possible instead of sharing the line with the second.
   for (const [v, name] of [[intro, "intro"], [loop, "loop"]]) {
-    const url = "media/bouquet-" + c + "-" + name + ".mp4";
-    v.removeAttribute("src"); v._url = url; v._blob = false; v._streaming = false;
-    // Wait until the letter is on screen, so the page's start stays smooth.
-    setTimeout(() => {
-      if (cut !== c) return;
-      fetch(url).then(r => r.ok ? r.blob() : null).then(b => {
-        if (!b || cut !== c || v._streaming) return;
-        v._blob = true; prime(v); v.src = URL.createObjectURL(b); v.load();
-      }).catch(() => { if (cut === c) streamNow(v); });
-    }, name === "intro" ? 1200 : 2600);
+    v.removeAttribute("src"); v._url = "media/bouquet-" + c + "-" + name + ".mp4"; v._blob = false; v._streaming = false;
   }
+  const grab = v => fetch(v._url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => {
+    if (cut !== c || v._streaming) return;
+    v._blob = true; prime(v); v.src = URL.createObjectURL(b); v.load();
+  }).catch(() => { if (cut === c) streamNow(v); });
+  setTimeout(() => { if (cut === c) grab(intro).then(() => { if (cut === c) grab(loop); }); }, 300);
   if (!firstImg[c]) { firstImg[c] = new Image(); firstImg[c].src = "media/bouquet-" + c + "-first.png"; }
   if (!introImg[c]) { introImg[c] = new Image(); introImg[c].onload = () => { if (cut === c) prepLanding(); }; introImg[c].src = "media/bouquet-" + c + "-intro-first.png"; }
 }
@@ -629,11 +627,10 @@ function play() {
   playT0 = now;
   openBtn.classList.add("gone");
   handedOff = false; loop.pause(); loop.currentTime = 0; intro.pause(); intro.currentTime = 0;
-  setTimeout(() => { if (!intro._blob) streamNow(intro); if (!loop._blob) streamNow(loop); }, 3000);
   // iPhones (Low Power Mode especially) only let a video start later if it was started once
   // inside a tap. So, right here in the OPEN tap, start each video and stop it again at once.
   for (const v of [intro, loop]) {
-    if (!v.getAttribute("src")) streamNow(v);
+    if (!v.getAttribute("src")) continue;
     const pr = v.play();
     if (pr) pr.then(() => { if (!v._wanted) { v.pause(); v.currentTime = 0; } }).catch(() => {});
   }
@@ -800,6 +797,9 @@ function frameLoop() {
   U.uSway.value += ((stage === "name" && t > 0.85 ? 1 : 0) - U.uSway.value) * Math.min(1, dt * 1.5);
   floatAmt += ((stage === "envelope" && !STILL ? 1 : 0) - floatAmt) * Math.min(1, dt * 2.5);
   U.uOff.value.set(0, 0); U.uFC.value.set(0, 0);
+  // Still downloading the bouquet video on a slow connection: the butterfly keeps beating
+  // its wings in place instead of standing frozen.
+  if (stage === "hover" && intro._waiting && shapes.hover) { U.uFC.value.set(shapes.hover.cx, 0); U.uFlap.value = Math.min(0.7, U.uFlap.value + dt * 2); }
   if (stage === "hover" && U.uT.value >= 0.88 && !handedOff) playBouquet();
   if (stage === "landing") {
     let kk = Math.min(1, Math.max(0, U.uT.value * 1.55)); kk = kk * kk * (3 - 2 * kk);
