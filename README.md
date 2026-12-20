@@ -4,7 +4,7 @@ A small animated greeting page.
 
 1. A glowing pink pixel envelope marked **FOR YOU / AMNA** floats gently up and down: plum-to-violet paper with a light inner frame, a rose flap, violet folds, violet drop-shadowed letters that ripple like an old game's title screen, a beating heart, and twinkling pixel stars in gold, sky, lilac and pink. An **OPEN** button waits below.
 2. The envelope flows, left to right, into the name **Amna**, which sways softly.
-3. Letter by letter, the name drifts off as sparkling dust that settles, wing by wing, into a blue butterfly. Still flapping, it glides down, swaying, and turns into exactly the butterfly on the bouquet video's first frame (`media/bouquet-*-intro-first.png`), so the video simply carries on: the butterfly rises, trailing the dust that builds the bouquet from the bottom up, then keeps circling it in a loop.
+3. Letter by letter, the name drifts off as sparkling dust that gathers into the bouquet video's own blue butterfly, hovering right where the name was (`media/bouquet-*-intro-first.png`). The video then takes over: the same butterfly flaps, flies down, and rises again trailing the dust that builds the bouquet from the bottom up, then keeps circling it in a loop.
 4. **PLAY AGAIN** crumbles the bouquet, as it looks at that moment, into particles that rebuild the envelope.
 
 ## Files
