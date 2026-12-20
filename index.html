@@ -10,13 +10,14 @@
 <meta property="og:url" content="https://amna-give.vercel.app/">
 <meta property="og:title" content="For you, Amna">
 <meta property="og:description" content="A little letter for you. Open it.">
-<meta property="og:image" content="https://amna-give.vercel.app/og.jpg">
+<meta property="og:image" content="https://amna-give.vercel.app/og.jpg?v=4">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A glowing pink pixel envelope marked FOR YOU, AMNA">
+<meta property="og:image:alt" content="A glowing pink pixel envelope with a heart, marked FOR YOU, AMNA">
+<meta property="og:image:type" content="image/jpeg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="For you, Amna">
-<meta name="twitter:image" content="https://amna-give.vercel.app/og.jpg">
+<meta name="twitter:image" content="https://amna-give.vercel.app/og.jpg?v=4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -324,12 +325,13 @@ geo.setAttribute("position", pB); geo.setAttribute("pA", pA); geo.setAttribute("
 geo.setAttribute("cA", cA); geo.setAttribute("cB", cB); geo.setAttribute("sA", sA); geo.setAttribute("sB", sB); geo.setAttribute("rnd", rn); geo.setAttribute("oB", oB); geo.setAttribute("oA", oA);
 geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50);
 
-const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 }, uBeat: { value: 0 }, uSway: { value: 0 }, uGather: { value: 0 }, uRigid: { value: 0 }, uFC: { value: new THREE.Vector2() }, uLand: { value: new THREE.Vector3(0, 0, 1) }, uOff: { value: new THREE.Vector2() } };
+const U = { uT: { value: 1 }, uTime: { value: 0 }, uSwA: { value: 0 }, uSwB: { value: 0 }, uPix: { value: 500 }, uFly: { value: 1.6 }, uOrd: { value: 0 }, uBloom: { value: 0 }, uDust: { value: 0 }, uCrumble: { value: 0 }, uFlap: { value: 0 }, uBeat: { value: 0 }, uSway: { value: 0 }, uGather: { value: 0 }, uRigid: { value: 0 }, uFC: { value: new THREE.Vector2() }, uLand: { value: new THREE.Vector3(0, 0, 1) }, uHop: { value: 1 }, uOff: { value: new THREE.Vector2() } };
 const VS = `
 attribute vec3 pA; attribute vec3 pB; attribute vec4 cA; attribute vec4 cB; attribute float sA; attribute float sB; attribute float rnd; attribute float oB; attribute float oA;
 uniform float uT, uTime, uSwA, uSwB, uPix, uFly, uSizeMul, uTwinkle, uOrd, uBloom, uDust, uCrumble, uFlap, uBeat, uSway, uGather, uRigid;
 uniform vec2 uFC, uOff;
 uniform vec3 uLand;
+uniform float uHop;
 varying vec4 vC;
 vec3 swirl(vec3 p, float s) {
   if (s <= 0.001) return p;
@@ -345,7 +347,7 @@ vec3 swirl(vec3 p, float s) {
 float hop(float o) {
   if (o < 1.5 || o > 15.0) return 0.0;
   float s = sin(uTime * 3.4 - (o - 2.0) * 0.55);
-  return floor(max(s, 0.0) * 1.7) * 0.0765;
+  return floor(max(s, 0.0) * 1.7) * 0.0765 * uHop;
 }
 // The heart on the envelope beats: two quick pulses, then a rest.
 vec3 pulse(vec3 p, float o) {
@@ -665,6 +667,7 @@ canvas.addEventListener("click", () => { if (stage === "envelope" && U.uT.value 
 again.addEventListener("click", reset);
 
 /* ---------- loop ---------- */
+const STILL = /[?&]still\b/.test(location.search);
 let floatAmt = 0, bfly = null, zFit = 14, bouquetT0 = -1, PX = 3, idle = false, cellX = 3, cellY = 3;
 const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat });
 const post = new THREE.ShaderMaterial({
@@ -704,6 +707,9 @@ function resize() {
   camera.aspect = w / h; camera.updateProjectionMatrix();
   const half = Math.tan(THREE.MathUtils.degToRad(20));
   zFit = Math.max(14, 8.4 / (2 * half * camera.aspect));
+  // ?still: the link-preview picture, the letter large and alone, nothing moving it about.
+  if (STILL) zFit *= 0.66;
+  if (STILL) U.uHop.value = 0;
 }
 // Pixel size in device pixels: chunky for the letter and the name, fading to sharp for the bouquet.
 let cellNow = 0;
@@ -744,7 +750,7 @@ function frameLoop() {
   camera.position.set(0, look * 0.6, z); camera.lookAt(0, look, 0);
   setCells(curCell());
   U.uSway.value += ((stage === "name" && t > 0.85 ? 1 : 0) - U.uSway.value) * Math.min(1, dt * 1.5);
-  floatAmt += ((stage === "envelope" ? 1 : 0) - floatAmt) * Math.min(1, dt * 2.5);
+  floatAmt += ((stage === "envelope" && !STILL ? 1 : 0) - floatAmt) * Math.min(1, dt * 2.5);
   U.uOff.value.set(0, 0); U.uFC.value.set(0, 0);
   if (stage === "hover" && U.uT.value >= 0.88 && !handedOff) playBouquet();
   if (stage === "landing") {
