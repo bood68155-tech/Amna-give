@@ -6,7 +6,7 @@ A small animated greeting page.
 2. The envelope flows, left to right, into the name **Amna**, which sways softly.
 3. Letter by letter, the name drifts off as sparkling dust that gathers into the bouquet video's own blue butterfly, hovering right where the name was (`media/bouquet-*-intro-first.png`). The video then takes over: the same butterfly flaps, flies down, and rises again trailing the dust that builds the bouquet from the bottom up, then keeps circling it in a loop.
 4. All along, faint pixel stars twinkle across the screen; opening the letter sends out a little burst of pixel hearts, and while the bouquet turns, petals and tiny hearts drift up past it.
-4. **PLAY AGAIN** crumbles the bouquet, as it looks at that moment, into particles that rebuild the envelope.
+5. **PLAY AGAIN** crumbles the bouquet, as it looks at that moment, into particles that rebuild the envelope.
 
 ## Files
 
