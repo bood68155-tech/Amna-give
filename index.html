@@ -562,11 +562,16 @@ function playBouquet() {
   handedOff = true;
   // The video's first frame is the picture the particles now make: show it under them,
   // melt the particles away, and let the video's butterfly fly on.
+  // The butterfly moves on straight away, so there's no crossfade (that would show two
+  // butterflies): put the identical still frame under the particles, and once it is on
+  // screen swap them in one frame and start the video.
   stageEl.style.transition = "none"; intro.classList.add("on"); loop.classList.remove("on"); stageEl.classList.add("on");
-  canvas.style.transition = "opacity .35s ease"; canvas.style.opacity = "0";
   intro._wanted = true;
-  later(120, () => intro.play().catch(() => {}));
-  later(400, () => { stageEl.style.transition = ""; idle = true; renderer.setRenderTarget(null); renderer.clear(); bfly = null; });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    canvas.style.transition = "none"; canvas.style.opacity = "0";
+    intro.play().catch(() => {});
+  }));
+  later(300, () => { stageEl.style.transition = ""; idle = true; renderer.setRenderTarget(null); renderer.clear(); bfly = null; });
 }
 intro.addEventListener("ended", () => { loop._wanted = true; loop.currentTime = 0; loop.play().catch(() => {}); });
 loop.addEventListener("playing", () => { if (loop._wanted && intro.classList.contains("on")) { loop.classList.add("on"); requestAnimationFrame(() => intro.classList.remove("on")); } });
@@ -613,7 +618,7 @@ function play() {
     if (L) { shapes.landing = L; U.uLand.value.set(L.cx, L.cy, L.w / 2.6); U.uFlap.value = 1; go("landing", 3.4, 0, 0, 0); }
     else { flyAway(); later(2600, playBouquet); }
   });
-  later(16200, () => again.classList.add("show"));
+  later(15800, () => again.classList.add("show"));
 }
 // The particle butterfly flies to where the bouquet's own butterfly begins, at its size.
 function flyAway() {
