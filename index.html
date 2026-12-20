@@ -585,7 +585,10 @@ function playBouquet() {
   // screen swap them in one frame and start the video.
   stageEl.style.transition = "none"; intro.classList.add("on"); loop.classList.remove("on"); stageEl.classList.add("on");
   intro._wanted = true;
-  intro.play().catch(() => {});
+  intro.play().catch(() => {
+    const retry = () => { intro.play().catch(() => {}); };
+    addEventListener("pointerdown", retry, { once: true });
+  });
   // Phones can take a moment to really start a video. Keep the (identical) particle picture
   // up until the video has actually shown a new frame, then swap and stop drawing particles,
   // so there is never a frozen or blank moment.
@@ -601,7 +604,10 @@ function playBouquet() {
   intro.addEventListener("timeupdate", tu);
   later(1500, swap);
 }
-intro.addEventListener("ended", () => { loop._wanted = true; loop.currentTime = 0; loop.play().catch(() => {}); });
+intro.addEventListener("ended", () => {
+  loop._wanted = true; loop.currentTime = 0;
+  loop.play().catch(() => addEventListener("pointerdown", () => loop.play().catch(() => {}), { once: true }));
+});
 loop.addEventListener("playing", () => { if (loop._wanted && intro.classList.contains("on")) { loop.classList.add("on"); requestAnimationFrame(() => intro.classList.remove("on")); } });
 function reveal() {
   if (stage !== "bouquet") return;
@@ -624,6 +630,13 @@ function play() {
   openBtn.classList.add("gone");
   handedOff = false; loop.pause(); loop.currentTime = 0; intro.pause(); intro.currentTime = 0;
   setTimeout(() => { if (!intro._blob) streamNow(intro); if (!loop._blob) streamNow(loop); }, 3000);
+  // iPhones (Low Power Mode especially) only let a video start later if it was started once
+  // inside a tap. So, right here in the OPEN tap, start each video and stop it again at once.
+  for (const v of [intro, loop]) {
+    if (!v.getAttribute("src")) streamNow(v);
+    const pr = v.play();
+    if (pr) pr.then(() => { if (!v._wanted) { v.pause(); v.currentTime = 0; } }).catch(() => {});
+  }
 
   // 1. the letter flows, left to right, into the name Amna, which sways gently
   // 2. letter by letter, Amna drifts off as sparkling dust that curls in and settles
